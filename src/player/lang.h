@@ -1,0 +1,419 @@
+// The texts the radio shows on the PS5 (menu, cards, wheel, notices) in the languages its font can draw. One table
+// for both payloads: a key's English text, then each language's. A missing entry falls back to English. Counted
+// texts hold their plural forms separated by '|', in the order tr_plural numbers them.
+//
+// Not here: the web page (web/index.html has its own table and follows the browser) and the sentences the player
+// writes for the page. Languages without Latin or Cyrillic letters (ja, ko, zh, th, ar, fa) are missing because
+// assets/Roboto-Medium.ttf has no glyphs for them: the menu stays English there.
+#pragma once
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+enum { L_EN, L_DE, L_ES, L_FR, L_IT, L_PT, L_NL, L_PL, L_RO, L_HU, L_TR, L_RU, L_UK, LANGS };
+static const char *const LANG_CODE[LANGS] = { "en", "de", "es", "fr", "it", "pt", "nl", "pl", "ro", "hu", "tr", "ru", "uk" };
+static const char *const LANG_NAME[LANGS] = { "English", "Deutsch", "Español", "Français", "Italiano", "Português", "Nederlands",
+                                              "Polski", "Română", "Magyar", "Türkçe", "Русский", "Українська" };
+
+enum {
+    T_STATIONS, T_BROWSE, T_MUSIC,
+    T_ON_AIR, T_PAUSED, T_WAITING, T_NO_INTERNET, T_VOL, T_VOL_FOOT, T_NOTHING, T_CHECK_DNS, T_LIVE,
+    T_SETTINGS_HEAD, T_SETTINGS, T_VOL_VEHICLE, T_VOL_ONFOOT, T_GET_OUT, T_PS5_MSG, T_SHUFFLE, T_EQ, T_LARGE_VIEW, T_CARD, T_LANGUAGE,
+    T_V_PAUSE, T_KEEP_PLAYING, T_ON, T_OFF, T_SMALL, T_LARGE, T_AUTO, T_SC_NOTE,
+    T_EQ_FLAT, T_EQ_BASS, T_EQ_VICE, T_EQ_VOCAL, T_EQ_TREBLE, T_EQ_VINTAGE,
+    T_WEB_HEAD, T_WEB_HINT, T_NO_ADDR,
+    T_PLAY, T_SEEK, T_CHANGE, T_BACK, T_TAB, T_ADD, T_LISTEN, T_OPEN, T_REMOVE, T_VIEW_IS, T_SOURCE_IS, T_VIEW, T_SOURCE,
+    T_K_PAUSE, T_CLOSE, T_LESS_MORE, T_PRESS_VOL, T_PHONE, T_FAVORITE,
+    T_LOADING, T_NO_MP3, T_NO_STATIONS, T_NO_FAVS, T_FAV_FULL, T_NOT_RUNNING, T_ASKING, T_DIR_NO_ANSWER, T_NO_MORE, T_STATION,
+    T_ALL, T_FOLDERS, T_ARTISTS, T_ALBUMS, T_GENRES, T_PLAYLISTS, T_N_TITLES, T_N_STATIONS,
+    T_COUNTRY_IS, T_NEXT_COUNTRY, T_MOST_POPULAR,
+    T_C_ALL, T_C_DE, T_C_AT, T_C_CH, T_C_GB, T_C_US, T_C_NL, T_C_FR, T_C_IT, T_C_ES,   /* RADIO_COUNTRY's order */
+    T_REMOVED, T_PRESS_AGAIN, T_CHECKING, T_LISTENING, T_ADDED, T_ALREADY, T_FULL, T_NOT_WRITTEN,
+    T_BY, T_NOW_PLAYING,
+    T_SKIP, T_W_VOLUME, T_CUSTOM, T_NETWORK, T_WEB_FOLDER, T_PLAYLIST, T_FAVORITES, T_LOADED, T_LOADED_HINT, T_REFUSED,
+    T_KEYS
+};
+
+/* en, de, es, fr, it, pt, nl, pl, ro, hu, tr, ru, uk */
+static const char *const TR[T_KEYS][LANGS] = {
+    [T_STATIONS] = { "Stations", "Sender", "Emisoras", "Stations", "Stazioni", "Estações", "Zenders", "Stacje", "Posturi", "Adók",
+                     "İstasyonlar", "Станции", "Станції" },
+    [T_BROWSE] = { "Browse", "Suchen", "Explorar", "Parcourir", "Sfoglia", "Explorar", "Zoeken", "Przeglądaj", "Caută", "Böngészés",
+                   "Göz at", "Каталог", "Каталог" },
+    [T_MUSIC] = { "Music", "Musik", "Música", "Musique", "Musica", "Música", "Muziek", "Muzyka", "Muzică", "Zene", "Müzik", "Музыка",
+                  "Музика" },
+
+    [T_ON_AIR] = { "ON AIR", "LÄUFT", "EN EL AIRE", "À L'ANTENNE", "IN ONDA", "NO AR", "SPEELT", "NA ANTENIE", "ÎN ETER", "MOST SZÓL",
+                   "YAYINDA", "В ЭФИРЕ", "В ЕФІРІ" },
+    [T_PAUSED] = { "PAUSED", "PAUSIERT", "EN PAUSA", "EN PAUSE", "IN PAUSA", "EM PAUSA", "GEPAUZEERD", "WSTRZYMANO", "ÎN PAUZĂ",
+                   "SZÜNETEL", "DURAKLATILDI", "ПАУЗА", "ПАУЗА" },
+    [T_WAITING] = { "WAITING", "WARTET", "ESPERANDO", "EN ATTENTE", "IN ATTESA", "À ESPERA", "WACHT", "CZEKA", "AȘTEAPTĂ", "VÁR",
+                    "BEKLİYOR", "ОЖИДАНИЕ", "ОЧІКУВАННЯ" },
+    [T_NO_INTERNET] = { "NO INTERNET", "KEIN INTERNET", "SIN INTERNET", "PAS D'INTERNET", "NIENTE INTERNET", "SEM INTERNET",
+                        "GEEN INTERNET", "BRAK INTERNETU", "FĂRĂ INTERNET", "NINCS INTERNET", "İNTERNET YOK", "НЕТ ИНТЕРНЕТА",
+                        "НЕМАЄ ІНТЕРНЕТУ" },
+    [T_VOL] = { "Vol %d", "Lautstärke %d", "Vol. %d", "Vol. %d", "Vol. %d", "Vol. %d", "Volume %d", "Głośność %d", "Volum %d",
+                "Hangerő %d", "Ses %d", "Громкость %d", "Гучність %d" },
+    [T_VOL_FOOT] = { "Vol on foot %d", "Lautstärke zu Fuß %d", "Vol. a pie %d", "Vol. à pied %d", "Vol. a piedi %d", "Vol. a pé %d",
+                     "Volume te voet %d", "Głośność pieszo %d", "Volum pe jos %d", "Hangerő gyalog %d", "Yayayken ses %d",
+                     "Громк. пешком %d", "Гучн. пішки %d" },
+    [T_NOTHING] = { "Nothing playing", "Es läuft nichts", "No suena nada", "Aucune lecture", "Niente in riproduzione", "Nada a tocar",
+                    "Er speelt niets", "Nic nie gra", "Nu se redă nimic", "Nincs lejátszás", "Çalan bir şey yok", "Ничего не играет",
+                    "Нічого не грає" },
+    [T_CHECK_DNS] = { "Check nanoDNS on your PS5", "Prüfe nanoDNS auf deiner PS5", "Revisa nanoDNS en tu PS5", "Vérifie nanoDNS sur ta PS5",
+                      "Controlla nanoDNS sulla tua PS5", "Verifique o nanoDNS na sua PS5", "Controleer nanoDNS op je PS5",
+                      "Sprawdź nanoDNS na swojej PS5", "Verifică nanoDNS pe PS5", "Ellenőrizd a nanoDNS-t a PS5-ön",
+                      "PS5'teki nanoDNS'i kontrol et", "Проверьте nanoDNS на PS5", "Перевірте nanoDNS на PS5" },
+    [T_LIVE] = { "Live", "Live", "En directo", "En direct", "In diretta", "Em direto", "Live", "Na żywo", "Live", "Élő", "Canlı",
+                 "В эфире", "Наживо" },
+
+    [T_SETTINGS_HEAD] = { "SETTINGS", "EINSTELLUNGEN", "AJUSTES", "RÉGLAGES", "IMPOSTAZIONI", "DEFINIÇÕES", "INSTELLINGEN", "USTAWIENIA",
+                          "SETĂRI", "BEÁLLÍTÁSOK", "AYARLAR", "НАСТРОЙКИ", "НАЛАШТУВАННЯ" },
+    [T_SETTINGS] = { "Settings", "Einstellungen", "Ajustes", "Réglages", "Impostazioni", "Definições", "Instellingen", "Ustawienia", "Setări",
+                     "Beállítások", "Ayarlar", "Настройки", "Налаштування" },
+    [T_VOL_VEHICLE] = { "Radio volume", "Radio-Lautstärke", "Volumen de la radio", "Volume de la radio", "Volume della radio", "Volume do rádio",
+                        "Radiovolume", "Głośność radia", "Volumul radioului", "A rádió hangereje", "Radyo sesi", "Громкость радио", "Гучність радіо" },
+    [T_VOL_ONFOOT] = { "Volume on foot", "Lautstärke zu Fuß", "Volumen a pie", "Volume à pied", "Volume a piedi", "Volume a pé",
+                       "Volume te voet", "Głośność pieszo", "Volum pe jos", "Hangerő gyalog", "Yayayken ses düzeyi", "Громкость пешком",
+                       "Гучність пішки" },
+    [T_GET_OUT] = { "When you get out", "Beim Aussteigen", "Al bajar", "En sortant", "Quando scendi", "Ao sair", "Als je uitstapt",
+                    "Gdy wysiadasz", "Când cobori", "Ha kiszállsz", "Araçtan inince", "При выходе", "Під час виходу" },
+    [T_PS5_MSG] = { "PS5 message on a new track", "PS5-Meldung bei neuem Titel", "Aviso PS5 en cada canción", "Notification PS5 par titre",
+                    "Notifica PS5 a ogni brano", "Mensagem PS5 em cada faixa", "PS5-melding bij nieuw nummer", "Komunikat PS5 przy utworze",
+                    "Mesaj PS5 la piesă nouă", "PS5-értesítés új számnál", "Yeni parçada PS5 bildirimi", "Уведомление PS5 о треке",
+                    "Сповіщення PS5 про трек" },
+    [T_SHUFFLE] = { "Shuffle", "Zufallswiedergabe", "Aleatorio", "Lecture aléatoire", "Riproduzione casuale", "Aleatório", "Willekeurig",
+                    "Losowo", "Aleatoriu", "Véletlen sorrend", "Karıştır", "Случайный порядок", "Випадковий порядок" },
+    [T_EQ] = { "Equalizer", "Equalizer", "Ecualizador", "Égaliseur", "Equalizzatore", "Equalizador", "Equalizer", "Korektor",
+               "Egalizator", "Hangszínszab.", "Ekolayzer", "Эквалайзер", "Еквалайзер" },
+    [T_EQ_FLAT] = { "Flat", "Linear", "Plano", "Plat", "Piatto", "Plano", "Vlak", "Płaski", "Plat", "Lapos", "Düz", "Ровный", "Рівний" },
+    [T_EQ_BASS] = { "Bass Boost", "Bass-Boost", "Graves+", "Basses+", "Bassi+", "Graves+", "Bass Boost", "Bas+", "Bas+", "Basszus+", "Bas+", "Бас+", "Бас+" },
+    [T_EQ_VICE] = { "Vice Night", "Vice Night", "Vice Night", "Vice Night", "Vice Night", "Vice Night", "Vice Night", "Vice Night", "Vice Night", "Vice Night", "Vice Night", "Vice Night", "Vice Night" },
+    [T_EQ_VOCAL] = { "Vocal", "Sprache", "Voz", "Voix", "Voce", "Voz", "Spraak", "Wokal", "Voce", "Beszéd", "Vokal", "Вокал", "Вокал" },
+    [T_EQ_TREBLE] = { "Treble", "Höhen+", "Agudos+", "Aigus+", "Alti+", "Agudos+", "Hoog+", "Soprany+", "Înalte+", "Magas+", "Tiz+", "Верха+", "Верхи+" },
+    [T_EQ_VINTAGE] = { "Vintage Car", "Oldtimer", "Retro", "Rétro", "Vintage", "Vintage", "Retro", "Retro", "Retro", "Retro", "Retro", "Ретро", "Ретро" },
+    [T_LARGE_VIEW] = { "Large view", "Große Ansicht", "Vista grande", "Grand affichage", "Vista grande", "Vista grande", "Grote weergave",
+                       "Duży widok", "Vizualizare mare", "Nagy nézet", "Büyük görünüm", "Крупный вид", "Великий вигляд" },
+    [T_CARD] = { "Now-playing card", "Karte „Läuft gerade“", "Tarjeta «Sonando»", "Carte « En lecture »", "Scheda «In onda»",
+                 "Cartão «A tocar»", "Kaart “Speelt nu”", "Karta „Teraz gra”", "Card „Se redă”", "„Most szól” kártya", "“Çalıyor” kartı",
+                 "Карточка «Играет»", "Картка «Грає»" },
+    [T_LANGUAGE] = { "Language", "Sprache", "Idioma", "Langue", "Lingua", "Idioma", "Taal", "Język", "Limbă", "Nyelv", "Dil", "Язык",
+                     "Мова" },
+    [T_V_PAUSE] = { "Pause", "Pause", "Pausar", "Pause", "Pausa", "Pausar", "Pauzeren", "Pauza", "Pauză", "Szünet", "Duraklat", "Пауза",
+                    "Пауза" },
+    [T_KEEP_PLAYING] = { "Keep playing", "Weiterspielen", "Seguir sonando", "Continuer", "Continua", "Continuar", "Doorspelen", "Graj dalej",
+                         "Continuă", "Szóljon tovább", "Devam et", "Играть дальше", "Грати далі" },
+    [T_ON] = { "On", "An", "Activado", "Activé", "Attivo", "Ligado", "Aan", "Wł.", "Pornit", "Be", "Açık", "Вкл.", "Увімк." },
+    [T_OFF] = { "Off", "Aus", "Desactivado", "Désactivé", "Disattivo", "Desligado", "Uit", "Wył.", "Oprit", "Ki", "Kapalı", "Выкл.",
+                "Вимк." },
+    [T_SMALL] = { "Small", "Klein", "Pequeña", "Petite", "Piccola", "Pequeno", "Klein", "Mała", "Mic", "Kicsi", "Küçük", "Маленькая",
+                  "Маленька" },
+    [T_LARGE] = { "Large", "Groß", "Grande", "Grande", "Grande", "Grande", "Groot", "Duża", "Mare", "Nagy", "Büyük", "Большая", "Велика" },
+    [T_AUTO] = { "Auto", "Automatisch", "Automático", "Automatique", "Automatica", "Automático", "Automatisch", "Automatycznie", "Automat",
+                 "Automatikus", "Otomatik", "Авто", "Авто" },
+    [T_SC_NOTE] = { "Spotify, YT Music, SoundCloud & Music", "Spotify, YT Music, SoundCloud & Musik", "Spotify, YT Music, SoundCloud y Música",
+                    "Spotify, YT Music, SoundCloud et Musique", "Spotify, YT Music, SoundCloud e Musica", "Spotify, YT Music, SoundCloud e Música",
+                    "Spotify, YT Music, SoundCloud & Muziek", "Spotify, YT Music, SoundCloud i Muzyka", "Spotify, YT Music, SoundCloud & Muzică",
+                    "Spotify, YT Music, SoundCloud és Zene", "Spotify, YT Music, SoundCloud ve Müzik", "Spotify, YT Music, SoundCloud и Музыка",
+                    "Spotify, YT Music, SoundCloud і Музика" },
+
+    [T_WEB_HEAD] = { "Open the web page in a browser or on your phone", "Öffne die Webseite im Browser oder auf dem Handy",
+                     "Abre la página web en un navegador o en tu móvil", "Ouvre la page web dans un navigateur ou ton téléphone",
+                     "Apri la pagina web in un browser o sul telefono", "Abra a página web num navegador ou no telemóvel",
+                     "Open de webpagina in een browser of op je telefoon", "Otwórz stronę w przeglądarce lub na telefonie",
+                     "Deschide pagina web într-un browser sau pe telefon", "Nyisd meg a weboldalt böngészőben vagy a telefonon",
+                     "Web sayfasını tarayıcıda veya telefonda aç", "Откройте веб-страницу в браузере или на телефоне",
+                     "Відкрийте вебсторінку в браузері або на телефоні" },
+    /* \n: where the large view breaks it into two lines */
+    [T_WEB_HINT] = { "The phone must be in the same\nnetwork as the PS5", "Das Handy muss im selben\nNetzwerk sein wie die PS5",
+                     "El móvil debe estar en la\nmisma red que la PS5", "Le téléphone doit être sur\nle même réseau que la PS5",
+                     "Il telefono deve essere nella\nstessa rete della PS5", "O telemóvel tem de estar\nna mesma rede que a PS5",
+                     "De telefoon moet in hetzelfde\nnetwerk zitten als de PS5", "Telefon musi być w tej\nsamej sieci co PS5",
+                     "Telefonul trebuie să fie în\naceeași rețea cu PS5", "A telefon legyen a PS5-tel\nazonos hálózaton",
+                     "Telefon PS5 ile\naynı ağda olmalı", "Телефон должен быть в той\nже сети, что и PS5",
+                     "Телефон має бути в тій\nсамій мережі, що й PS5" },
+    [T_NO_ADDR] = { "No network address found", "Keine Netzwerkadresse gefunden", "Sin dirección de red", "Aucune adresse réseau",
+                    "Nessun indirizzo di rete", "Sem endereço de rede", "Geen netwerkadres gevonden", "Brak adresu sieciowego",
+                    "Nicio adresă de rețea", "Nincs hálózati cím", "Ağ adresi bulunamadı", "Сетевой адрес не найден",
+                    "Мережеву адресу не знайдено" },
+
+    [T_PLAY] = { "Play", "Abspielen", "Reproducir", "Lire", "Riproduci", "Reproduzir", "Afspelen", "Odtwórz", "Redă", "Lejátszás", "Çal",
+                 "Играть", "Грати" },
+    [T_SEEK] = { "Seek", "Spulen", "Avanzar", "Avancer", "Avanti", "Avançar", "Spoelen", "Przewiń", "Derulează", "Tekerés", "Sar",
+                 "Перемотка", "Перемотка" },
+    [T_CHANGE] = { "Change", "Ändern", "Cambiar", "Modifier", "Cambia", "Alterar", "Wijzigen", "Zmień", "Schimbă", "Módosítás", "Değiştir",
+                   "Изменить", "Змінити" },
+    [T_BACK] = { "Back", "Zurück", "Atrás", "Retour", "Indietro", "Voltar", "Terug", "Wstecz", "Înapoi", "Vissza", "Geri", "Назад", "Назад" },
+    [T_TAB] = { "Tab", "Tab", "Pestaña", "Onglet", "Scheda", "Separador", "Tabblad", "Zakładka", "Filă", "Lap", "Sekme", "Вкладка",
+                "Вкладка" },
+    [T_ADD] = { "Add", "Hinzufügen", "Añadir", "Ajouter", "Aggiungi", "Adicionar", "Toevoegen", "Dodaj", "Adaugă", "Hozzáad", "Ekle",
+                "Добавить", "Додати" },
+    [T_LISTEN] = { "Listen", "Anhören", "Escuchar", "Écouter", "Ascolta", "Ouvir", "Luisteren", "Posłuchaj", "Ascultă", "Hallgatás",
+                   "Dinle", "Слушать", "Слухати" },
+    [T_OPEN] = { "Open", "Öffnen", "Abrir", "Ouvrir", "Apri", "Abrir", "Openen", "Otwórz", "Deschide", "Megnyitás", "Aç", "Открыть",
+                 "Відкрити" },
+    [T_REMOVE] = { "Remove", "Entfernen", "Eliminar", "Supprimer", "Rimuovi", "Remover", "Verwijderen", "Usuń", "Elimină", "Eltávolítás",
+                   "Kaldır", "Удалить", "Видалити" },
+    [T_VIEW_IS] = { "View: %s", "Ansicht: %s", "Vista: %s", "Vue : %s", "Vista: %s", "Vista: %s", "Weergave: %s", "Widok: %s",
+                    "Vizualizare: %s", "Nézet: %s", "Görünüm: %s", "Вид: %s", "Вигляд: %s" },
+    [T_SOURCE_IS] = { "Source: %s", "Quelle: %s", "Fuente: %s", "Source : %s", "Fonte: %s", "Fonte: %s", "Bron: %s", "Źródło: %s",
+                      "Sursă: %s", "Forrás: %s", "Kaynak: %s", "Источник: %s", "Джерело: %s" },
+    [T_VIEW] = { "View", "Ansicht", "Vista", "Vue", "Vista", "Vista", "Weergave", "Widok", "Vizualizare", "Nézet", "Görünüm", "Вид",
+                 "Вигляд" },
+    [T_SOURCE] = { "Source", "Quelle", "Fuente", "Source", "Fonte", "Fonte", "Bron", "Źródło", "Sursă", "Forrás", "Kaynak", "Источник",
+                   "Джерело" },
+    [T_K_PAUSE] = { "Pause", "Pause", "Pausa", "Pause", "Pausa", "Pausa", "Pauze", "Pauza", "Pauză", "Szünet", "Duraklat", "Пауза",
+                    "Пауза" },
+    [T_CLOSE] = { "Close", "Schließen", "Cerrar", "Fermer", "Chiudi", "Fechar", "Sluiten", "Zamknij", "Închide", "Bezárás", "Kapat",
+                  "Закрыть", "Закрити" },
+    [T_LESS_MORE] = { "Less, more", "Weniger, mehr", "Menos, más", "Moins, plus", "Meno, più", "Menos, mais", "Minder, meer",
+                      "Mniej, więcej", "Mai puțin, mai mult", "Kevesebb, több", "Azalt, artır", "Меньше, больше", "Менше, більше" },
+    /* %s: where the plate with the two stick buttons goes */
+    [T_PRESS_VOL] = { "Press %s: Volume", "%s drücken: Lautstärke", "Pulsa %s: volumen", "Clic %s : volume", "Premi %s: volume",
+                      "Prima %s: volume", "Druk %s in: volume", "Wciśnij %s: głośność", "Apasă %s: volum", "%s lenyomása: hangerő",
+                      "%s bas: ses", "Нажать %s: звук", "Тисни %s: звук" },
+    [T_PHONE] = { "URL & QR", "URL & QR", "URL & QR", "URL & QR", "URL & QR", "URL & QR", "URL & QR", "URL & QR", "URL & QR", "URL & QR",
+                  "URL & QR", "URL & QR", "URL & QR" },
+    [T_FAVORITE] = { "Favorite", "Favorit", "Favorito", "Favori", "Preferito", "Favorito", "Favoriet", "Ulubione", "Favorit", "Kedvenc",
+                     "Favori", "Избранное", "Обране" },
+
+    [T_LOADING] = { "Loading...", "Wird geladen…", "Cargando…", "Chargement…", "Caricamento…", "A carregar…", "Laden…", "Ładowanie…",
+                    "Se încarcă…", "Betöltés…", "Yükleniyor…", "Загрузка…", "Завантаження…" },
+    [T_NO_MP3] = { "No MP3 files yet: the web page says where", "Noch keine MP3-Dateien: Die Webseite sagt, wohin",
+                   "Aún no hay archivos MP3: la página web te dice dónde", "Pas encore de fichiers MP3 : la page web indique où",
+                   "Ancora nessun file MP3: la pagina web dice dove", "Ainda sem ficheiros MP3: a página web diz onde",
+                   "Nog geen MP3-bestanden: de webpagina zegt waar", "Brak plików MP3: strona internetowa podpowie, gdzie",
+                   "Încă nu ai fișiere MP3: pagina web îți spune unde", "Még nincs MP3-fájl: a weboldal megmutatja, hová",
+                   "Henüz MP3 dosyası yok: nereye koyacağını web sayfası söyler", "MP3-файлов пока нет: веб-страница подскажет, куда",
+                   "MP3-файлів ще немає: вебсторінка підкаже, куди" },
+    [T_NO_STATIONS] = { "No stations yet: add them under Browse", "Noch keine Sender: Füge sie unter Suchen hinzu",
+                        "Aún no hay emisoras: añádelas en Explorar", "Pas encore de stations : ajoute-les dans Parcourir",
+                        "Ancora nessuna stazione: aggiungile in Sfoglia", "Ainda sem estações: adicione-as em Explorar",
+                        "Nog geen zenders: voeg ze toe onder Zoeken", "Brak stacji: dodaj je w zakładce Przeglądaj",
+                        "Încă nu ai posturi: adaugă-le din Caută", "Még nincs adó: vedd fel őket a Böngészés lapon",
+                        "Henüz istasyon yok: Göz at sekmesinden ekle", "Станций пока нет: добавьте их в «Каталоге»",
+                        "Станцій ще немає: додайте їх у «Каталозі»" },
+    [T_NO_FAVS] = { "No favorites yet: triangle marks one", "Noch keine Favoriten: Dreieck markiert einen",
+                    "Aún no hay favoritos: el triángulo marca uno", "Pas encore de favoris : triangle en ajoute un",
+                    "Ancora nessun preferito: il triangolo ne aggiunge uno", "Ainda sem favoritos: o triângulo marca um",
+                    "Nog geen favorieten: driehoek markeert er een", "Brak ulubionych: trójkąt dodaje utwór",
+                    "Încă nu ai favorite: triunghiul adaugă unul", "Még nincs kedvenc: a háromszög felvesz egyet",
+                    "Henüz favori yok: üçgen bir tane ekler", "Избранного пока нет: треугольник добавляет",
+                    "Обраного ще немає: трикутник додає" },
+    [T_FAV_FULL] = { "Favorites are full: remove one first", "Favoriten sind voll. Entferne zuerst einen.",
+                     "Favoritos llenos. Quita primero uno.", "Favoris pleins. Retire d'abord un titre.",
+                     "Preferiti pieni. Rimuovine prima uno.", "Favoritos cheios. Remova primeiro um.",
+                     "Favorieten zijn vol. Verwijder er eerst een.", "Ulubione są pełne. Najpierw usuń jeden.",
+                     "Favoritele sunt pline. Elimină unul.", "A kedvencek megteltek. Törölj egyet.",
+                     "Favoriler dolu. Önce birini kaldır.", "Избранное заполнено. Удалите одно.",
+                     "Обране заповнене. Видаліть одне." },
+    [T_NOT_RUNNING] = { "The radio player is not running", "Der Radio-Player läuft nicht", "El reproductor de radio no está en marcha",
+                        "Le lecteur radio ne tourne pas", "Il lettore radio non è in esecuzione", "O leitor de rádio não está a correr",
+                        "De radiospeler draait niet", "Odtwarzacz radia nie działa", "Playerul radio nu rulează", "A rádiólejátszó nem fut",
+                        "Radyo oynatıcı çalışmıyor", "Радиоплеер не запущен", "Радіоплеєр не запущено" },
+    [T_ASKING] = { "Asking the directory...", "Verzeichnis wird abgefragt…", "Consultando el directorio…", "Interrogation de l'annuaire…",
+                   "Consulto l'elenco…", "A consultar o diretório…", "Catalogus wordt geraadpleegd…", "Pytam katalog…",
+                   "Se interoghează catalogul…", "A katalógus lekérdezése…", "Dizine soruluyor…", "Запрос к каталогу…",
+                   "Запит до каталогу…" },
+    [T_DIR_NO_ANSWER] = { "The directory does not answer", "Das Verzeichnis antwortet nicht", "El directorio no responde",
+                          "L'annuaire ne répond pas", "L'elenco non risponde", "O diretório não responde", "De catalogus reageert niet",
+                          "Katalog nie odpowiada", "Catalogul nu răspunde", "A katalógus nem válaszol", "Dizin yanıt vermiyor",
+                          "Каталог не отвечает", "Каталог не відповідає" },
+    [T_NO_MORE] = { "No more stations here", "Hier gibt es keine weiteren Sender", "No hay más emisoras aquí", "Plus de stations ici",
+                    "Nessun'altra stazione qui", "Não há mais estações aqui", "Hier geen zenders meer", "Brak kolejnych stacji",
+                    "Nu mai sunt posturi aici", "Itt nincs több adó", "Burada başka istasyon yok", "Больше станций нет",
+                    "Більше станцій немає" },
+    [T_STATION] = { "Station", "Sender", "Emisora", "Station", "Stazione", "Estação", "Zender", "Stacja", "Post", "Adó", "İstasyon",
+                    "Станция", "Станція" },
+
+    [T_ALL] = { "All", "Alle", "Todo", "Tout", "Tutti", "Tudo", "Alles", "Wszystko", "Tot", "Összes", "Tümü", "Все", "Усі" },
+    [T_FOLDERS] = { "Folders", "Ordner", "Carpetas", "Dossiers", "Cartelle", "Pastas", "Mappen", "Foldery", "Foldere", "Mappák", "Klasörler",
+                    "Папки", "Папки" },
+    [T_ARTISTS] = { "Artists", "Interpreten", "Artistas", "Artistes", "Artisti", "Artistas", "Artiesten", "Wykonawcy", "Artiști", "Előadók",
+                    "Sanatçılar", "Исполнители", "Виконавці" },
+    [T_ALBUMS] = { "Albums", "Alben", "Álbumes", "Albums", "Album", "Álbuns", "Albums", "Albumy", "Albume", "Albumok", "Albümler", "Альбомы",
+                   "Альбоми" },
+    [T_GENRES] = { "Genres", "Genres", "Géneros", "Genres", "Generi", "Géneros", "Genres", "Gatunki", "Genuri", "Műfajok", "Türler", "Жанры",
+                   "Жанри" },
+    [T_PLAYLISTS] = { "Playlists", "Wiedergabelisten", "Listas", "Playlists", "Playlist", "Listas", "Playlists", "Playlisty", "Playlisturi",
+                      "Lejátszási listák", "Çalma listeleri", "Плейлисты", "Плейлисти" },
+    [T_N_TITLES] = { "%d title|%d titles", "%d Titel|%d Titel", "%d canción|%d canciones", "%d titre|%d titres", "%d brano|%d brani",
+                     "%d faixa|%d faixas", "%d nummer|%d nummers", "%d utwór|%d utwory|%d utworów", "%d titlu|%d titluri|%d de titluri",
+                     "%d dal|%d dal", "%d parça|%d parça", "%d композиция|%d композиции|%d композиций",
+                     "%d композиція|%d композиції|%d композицій" },
+    [T_N_STATIONS] = { "%d station|%d stations", "%d Sender|%d Sender", "%d emisora|%d emisoras", "%d station|%d stations",
+                       "%d stazione|%d stazioni", "%d estação|%d estações", "%d zender|%d zenders", "%d stacja|%d stacje|%d stacji",
+                       "%d post|%d posturi|%d de posturi", "%d adó|%d adó", "%d istasyon|%d istasyon", "%d станция|%d станции|%d станций",
+                       "%d станція|%d станції|%d станцій" },
+
+    [T_COUNTRY_IS] = { "Country: %s", "Land: %s", "País: %s", "Pays : %s", "Paese: %s", "País: %s", "Land: %s", "Kraj: %s", "Țară: %s",
+                       "Ország: %s", "Ülke: %s", "Страна: %s", "Країна: %s" },
+    [T_NEXT_COUNTRY] = { "Cross: the next country", "Kreuz: das nächste Land", "Equis: el siguiente país", "Croix : le pays suivant",
+                         "Croce: il paese successivo", "Cruz: o país seguinte", "Kruis: het volgende land", "Krzyżyk: następny kraj",
+                         "X: țara următoare", "X gomb: a következő ország", "Çarpı: sonraki ülke", "Крестик: следующая страна",
+                         "Хрестик: наступна країна" },
+    [T_MOST_POPULAR] = { "Most popular", "Am beliebtesten", "Más populares", "Les plus populaires", "Più popolari", "Mais populares",
+                         "Populairst", "Najpopularniejsze", "Cele mai populare", "Legnépszerűbb", "En popüler", "Самые популярные",
+                         "Найпопулярніші" },
+    [T_C_ALL] = { "All countries", "Alle Länder", "Todos los países", "Tous les pays", "Tutti i paesi", "Todos os países", "Alle landen",
+                  "Wszystkie kraje", "Toate țările", "Minden ország", "Tüm ülkeler", "Все страны", "Усі країни" },
+    [T_C_DE] = { "Germany", "Deutschland", "Alemania", "Allemagne", "Germania", "Alemanha", "Duitsland", "Niemcy", "Germania",
+                 "Németország", "Almanya", "Германия", "Німеччина" },
+    [T_C_AT] = { "Austria", "Österreich", "Austria", "Autriche", "Austria", "Áustria", "Oostenrijk", "Austria", "Austria", "Ausztria",
+                 "Avusturya", "Австрия", "Австрія" },
+    [T_C_CH] = { "Switzerland", "Schweiz", "Suiza", "Suisse", "Svizzera", "Suíça", "Zwitserland", "Szwajcaria", "Elveția", "Svájc", "İsviçre",
+                 "Швейцария", "Швейцарія" },
+    [T_C_GB] = { "United Kingdom", "Vereinigtes Königreich", "Reino Unido", "Royaume-Uni", "Regno Unito", "Reino Unido", "Verenigd Koninkrijk",
+                 "Wielka Brytania", "Regatul Unit", "Egyesült Királyság", "Birleşik Krallık", "Великобритания", "Велика Британія" },
+    [T_C_US] = { "United States", "Vereinigte Staaten", "Estados Unidos", "États-Unis", "Stati Uniti", "Estados Unidos", "Verenigde Staten",
+                 "Stany Zjednoczone", "Statele Unite", "Egyesült Államok", "Amerika Birleşik Devletleri", "США", "США" },
+    [T_C_NL] = { "Netherlands", "Niederlande", "Países Bajos", "Pays-Bas", "Paesi Bassi", "Países Baixos", "Nederland", "Holandia",
+                 "Țările de Jos", "Hollandia", "Hollanda", "Нидерланды", "Нідерланди" },
+    [T_C_FR] = { "France", "Frankreich", "Francia", "France", "Francia", "França", "Frankrijk", "Francja", "Franța", "Franciaország", "Fransa",
+                 "Франция", "Франція" },
+    [T_C_IT] = { "Italy", "Italien", "Italia", "Italie", "Italia", "Itália", "Italië", "Włochy", "Italia", "Olaszország", "İtalya", "Италия",
+                 "Італія" },
+    [T_C_ES] = { "Spain", "Spanien", "España", "Espagne", "Spagna", "Espanha", "Spanje", "Hiszpania", "Spania", "Spanyolország", "İspanya",
+                 "Испания", "Іспанія" },
+
+    [T_REMOVED] = { "Removed %s", "%s entfernt", "Se ha eliminado %s", "Supprimé : %s", "Rimosso: %s", "Removido: %s", "%s verwijderd",
+                    "Usunięto: %s", "Eliminat: %s", "Eltávolítva: %s", "Kaldırıldı: %s", "Удалено: %s", "Видалено: %s" },
+    [T_PRESS_AGAIN] = { "Press again to remove", "Zum Entfernen noch einmal drücken", "Pulsa otra vez para eliminar",
+                        "Appuie encore pour supprimer", "Premi di nuovo per rimuovere", "Prima de novo para remover",
+                        "Druk nogmaals om te verwijderen", "Naciśnij ponownie, aby usunąć", "Apasă din nou pentru a elimina",
+                        "Nyomd meg újra az eltávolításhoz", "Kaldırmak için tekrar bas", "Нажмите ещё раз, чтобы удалить",
+                        "Натисніть ще раз, щоб видалити" },
+    [T_CHECKING] = { "Checking %s", "%s wird geprüft", "Comprobando %s", "Vérification : %s", "Verifica: %s", "A verificar: %s",
+                     "%s wordt gecontroleerd", "Sprawdzanie: %s", "Se verifică: %s", "Ellenőrzés: %s", "Kontrol ediliyor: %s", "Проверка: %s",
+                     "Перевірка: %s" },
+    [T_LISTENING] = { "Listening to %s", "Du hörst %s", "Escuchando %s", "Écoute : %s", "In ascolto: %s", "A ouvir: %s",
+                      "Je luistert naar %s", "Słuchasz: %s", "Asculți: %s", "Most hallgatod: %s", "Dinleniyor: %s", "Слушаете: %s",
+                      "Слухаєте: %s" },
+    [T_ADDED] = { "Added %s", "%s hinzugefügt", "Se ha añadido %s", "Ajouté : %s", "Aggiunto: %s", "Adicionado: %s", "%s toegevoegd",
+                  "Dodano: %s", "Adăugat: %s", "Hozzáadva: %s", "Eklendi: %s", "Добавлено: %s", "Додано: %s" },
+    [T_ALREADY] = { "%s is in your list already", "%s ist schon in deiner Liste", "%s ya está en tu lista", "%s est déjà dans ta liste",
+                    "%s è già nella tua lista", "%s já está na sua lista", "%s staat al in je lijst", "%s jest już na liście",
+                    "%s este deja în listă", "%s már szerepel a listádon", "%s zaten listende", "%s уже есть в списке",
+                    "%s вже є у списку" },
+    [T_FULL] = { "Your list is full: remove a station first", "Deine Liste ist voll. Entferne zuerst einen Sender.",
+                 "Tu lista está llena. Quita primero una emisora.", "Ta liste est pleine. Retire d'abord une station.",
+                 "La tua lista è piena. Rimuovi prima una stazione.", "Lista cheia. Remova primeiro uma estação.",
+                 "Je lijst is vol. Verwijder eerst een zender.", "Twoja lista jest pełna. Najpierw usuń stację.",
+                 "Lista ta este plină. Elimină mai întâi un post.", "A listád megtelt. Előbb távolíts el egy adót.",
+                 "Listen dolu. Önce bir istasyonu kaldır.", "Список полон. Сначала удалите станцию.",
+                 "Список повний. Спершу видаліть станцію." },
+    [T_NOT_WRITTEN] = { "The station list could not be written", "Die Senderliste ließ sich nicht speichern",
+                        "No se pudo guardar la lista de emisoras", "Impossible d'enregistrer la liste des stations",
+                        "Impossibile salvare l'elenco delle stazioni", "Não foi possível guardar a lista de estações",
+                        "De zenderlijst kon niet worden opgeslagen", "Nie udało się zapisać listy stacji",
+                        "Lista de posturi nu a putut fi salvată", "Az adólista nem menthető", "İstasyon listesi kaydedilemedi",
+                        "Не удалось сохранить список станций", "Не вдалося зберегти список станцій" },
+    [T_BY] = { "v%s · PS5 14.42+", "v%s · PS5 14.42+", "v%s · PS5 14.42+", "v%s · PS5 14.42+", "v%s · PS5 14.42+", "v%s · PS5 14.42+",
+               "v%s · PS5 14.42+", "v%s · PS5 14.42+", "v%s · PS5 14.42+", "v%s · PS5 14.42+", "v%s · PS5 14.42+", "v%s · PS5 14.42+",
+               "v%s · PS5 14.42+" },
+    [T_NOW_PLAYING] = { "NOW PLAYING", "LÄUFT GERADE", "SONANDO AHORA", "EN LECTURE", "IN RIPRODUZIONE", "A TOCAR", "SPEELT NU", "TERAZ GRA",
+                        "SE REDĂ ACUM", "MOST SZÓL", "ŞİMDİ ÇALIYOR", "СЕЙЧАС ИГРАЕТ", "ЗАРАЗ ГРАЄ" },
+
+    /* the radio wheel: the game's own font draws these (lang_for_game) */
+    [T_SKIP] = { "Skip", "Überspringen", "Saltar", "Passer", "Salta", "Saltar", "Overslaan", "Pomiń", "Sari", "Ugrás", "Atla", "Пропустить",
+                 "Пропустити" },
+    [T_W_VOLUME] = { "Volume %d", "Lautstärke %d", "Volumen %d", "Volume %d", "Volume %d", "Volume %d", "Volume %d", "Głośność %d",
+                     "Volum %d", "Hangerő %d", "Ses %d", "Громкость %d", "Гучність %d" },
+    [T_CUSTOM] = { "Custom", "Eigener Sender", "Personalizada", "Personnalisée", "Personalizzata", "Personalizada", "Eigen zender", "Własna",
+                   "Personalizat", "Egyéni", "Özel", "Своя", "Своя" },
+    [T_NETWORK] = { "Network", "Netzwerk", "Red", "Réseau", "Rete", "Rede", "Netwerk", "Sieć", "Rețea", "Hálózat", "Ağ", "Сеть", "Мережа" },
+    [T_WEB_FOLDER] = { "Web folder", "Webordner", "Carpeta web", "Dossier web", "Cartella web", "Pasta web", "Webmap", "Folder WWW",
+                       "Folder web", "Webes mappa", "Web klasörü", "Веб-папка", "Веб-папка" },
+    [T_PLAYLIST] = { "Playlist", "Wiedergabeliste", "Lista", "Playlist", "Playlist", "Lista", "Playlist", "Playlista", "Playlist",
+                     "Lejátszási lista", "Çalma listesi", "Плейлист", "Плейлист" },
+    [T_FAVORITES] = { "Favorites", "Favoriten", "Favoritos", "Favoris", "Preferiti", "Favoritos", "Favorieten", "Ulubione", "Favorite",
+                      "Kedvencek", "Favoriler", "Избранное", "Обране" },
+    /* the PS5's plain notice when the player loads: its version, then a second line */
+    [T_LOADED] = { "Vice Radio FM %s loaded", "Vice Radio FM %s geladen", "Vice Radio FM %s cargado", "Vice Radio FM %s chargé",
+                   "Vice Radio FM %s caricato", "Vice Radio FM %s carregado", "Vice Radio FM %s geladen", "Załadowano Vice Radio FM %s",
+                   "Vice Radio FM %s încărcat", "Vice Radio FM %s betöltve", "Vice Radio FM %s yüklendi", "Vice Radio FM %s загружен",
+                   "Vice Radio FM %s завантажено" },
+    [T_LOADED_HINT] = { "In GTA VI: L1 + R1 + right opens the menu", "In GTA VI: L1 + R1 + rechts öffnet das Menü",
+                        "En GTA VI: L1 + R1 + derecha abre el menú", "Dans GTA VI : L1 + R1 + droite ouvre le menu",
+                        "In GTA VI: L1 + R1 + destra apre il menu", "No GTA VI: L1 + R1 + direita abre o menu",
+                        "In GTA VI: L1 + R1 + rechts opent het menu", "W GTA VI: L1 + R1 + w prawo otwiera menu",
+                        "În GTA VI: L1 + R1 + dreapta deschide meniul", "A GTA VI-ban: L1 + R1 + jobbra megnyitja a menüt",
+                        "GTA VI'da: L1 + R1 + sağ menüyü açar", "В GTA VI: L1 + R1 + вправо открывает меню",
+                        "У GTA VI: L1 + R1 + праворуч відкриває меню" },
+    /* the plain notice when a start ends because the other kind of build runs (instance.h) */
+    [T_REFUSED] = { "Vice Radio FM %s not started: another build of it is running", "Vice Radio FM %s nicht gestartet: eine andere Ausgabe läuft schon",
+                    "Vice Radio FM %s no se inició: ya se ejecuta otra versión", "Vice Radio FM %s non démarré : une autre version tourne déjà",
+                    "Vice Radio FM %s non avviato: è già in esecuzione un'altra versione", "Vice Radio FM %s não iniciado: outra versão já está a correr",
+                    "Vice Radio FM %s niet gestart: er draait al een andere versie", "Nie uruchomiono Vice Radio FM %s: działa już inna wersja",
+                    "Vice Radio FM %s nu a pornit: rulează deja altă versiune", "A Vice Radio FM %s nem indult el: már fut egy másik változata",
+                    "Vice Radio FM %s başlatılmadı: başka bir sürümü zaten çalışıyor", "Vice Radio FM %s не запущен: уже работает другая сборка",
+                    "Vice Radio FM %s не запущено: вже працює інша збірка" },
+};
+
+static const char *tr_in(int lang, int key) {
+    const char *s = (unsigned)lang < LANGS ? TR[key][lang] : NULL;
+    return s ? s : TR[key][L_EN];
+}
+
+/* The plural form a count takes: 0 one, 1 few or other, 2 many or other (as the forms stand in the table). */
+static int tr_forms(int lang) { return lang == L_PL || lang == L_RO || lang == L_RU || lang == L_UK ? 3 : 2; }
+static int tr_plural(int lang, int n) {
+    int t = n % 10, h = n % 100;
+    switch (lang) {
+    case L_FR: return n > 1;
+    case L_PL: return n == 1 ? 0 : t >= 2 && t <= 4 && (h < 12 || h > 14) ? 1 : 2;
+    case L_RU: case L_UK: return t == 1 && h != 11 ? 0 : t >= 2 && t <= 4 && (h < 12 || h > 14) ? 1 : 2;
+    case L_RO: return n == 1 ? 0 : n == 0 || (h >= 1 && h <= 19) ? 1 : 2;
+    default: return n != 1;
+    }
+}
+
+/* A text cut by a buffer's end loses the character it was cut in. */
+static void utf8_cut(char *s) {
+    size_t n = strlen(s), i = n;
+    while (i > 0 && ((unsigned char)s[i - 1] & 0xC0) == 0x80) i--;
+    if (i == 0) return;
+    unsigned char c = (unsigned char)s[i - 1];
+    size_t need = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+    if (n - (i - 1) < need) s[i - 1] = 0;
+}
+static void tr_fmt(char *out, size_t cap, const char *fmt, ...) {
+    va_list a;
+    va_start(a, fmt);
+    int n = vsnprintf(out, cap, fmt, a);
+    va_end(a);
+    if (n >= (int)cap) utf8_cut(out);
+}
+/* A counted text: the form for n, formatted with n. */
+static void tr_count(char *out, size_t cap, int lang, int key, int n) {
+    char f[96];
+    const char *s = tr_in(lang, key);
+    for (int k = tr_plural(lang, n); k > 0 && strchr(s, '|'); k--) s = strchr(s, '|') + 1;
+    snprintf(f, sizeof f, "%.*s", (int)strcspn(s, "|"), s);
+    tr_fmt(out, cap, f, n);
+}
+
+/* The language a settings text picks ("lang=de" on a line of its own), -1 for none, "auto" or one not in the table. */
+static int lang_conf(const char *text) {
+    for (const char *p = text; p && *p; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : NULL) {
+        if (strncmp(p, "lang=", 5)) continue;
+        size_t n = strcspn(p + 5, " \t\r\n");
+        for (int i = 0; i < LANGS; i++) if (strlen(LANG_CODE[i]) == n && !strncmp(p + 5, LANG_CODE[i], n)) return i;
+        return -1;
+    }
+    return -1;
+}
+/* The PS5's system language (SCE_SYSTEM_SERVICE_PARAM_ID_LANG) as one of ours, -1 for one the table lacks. */
+static int lang_from_sce(int v) {
+    static const signed char map[31] = { -1, L_EN, L_FR, L_ES, L_DE, L_IT, L_NL, L_PT, L_RU, -1, -1, -1, -1, -1, -1, -1, L_PL, L_PT,
+                                         L_EN, L_TR, L_ES, -1, L_FR, -1, L_HU, -1, L_RO, -1, -1, -1, L_UK };
+    return v >= 0 && v < 31 ? map[v] : -1;
+}
+/* The settings file's choice, else the system's, else English. sce: the system's value, -1 when it could not be read. */
+static int lang_pick(const char *conf, int sce) {
+    int l = lang_conf(conf);
+    if (l < 0) l = lang_from_sce(sce);
+    return l < 0 ? L_EN : l;
+}
+/* What the game's own font draws (the radio wheel): Latin letters only, so Cyrillic languages show English there. */
+static int lang_for_game(int lang) { return lang == L_RU || lang == L_UK ? L_EN : lang; }

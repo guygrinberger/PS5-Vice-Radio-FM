@@ -1,0 +1,899 @@
+// Native YouTube Music InnerTube & TV Device OAuth engine (see ytmusic.h).
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+#include "ytmusic.h"
+#ifndef YTM_NO_NET
+#include "audio_stream.h"
+#endif
+
+#define YTM_TV_CLIENT_ID     "861556708454-d6dlm3lh05idd8npek18k6be8ba3oc68.apps.googleusercontent.com"
+#define YTM_TV_CLIENT_SECRET "SboVhoG9s0rNafixCSGGKXAT"
+#define YTM_API_KEY          "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
+#define YTM_BASE             "https://www.youtube.com/youtubei/v1"
+#define YTM_MUSIC_BASE       "https://music.youtube.com/youtubei/v1"
+#define YTM_MAX_TRACKS       1200
+
+struct ytm_mood { const char *id, *label, *group, *query; };
+static const struct ytm_mood YTM_MOODS[] = {
+    /* Driving & Moods */
+    { "vice_night",  "Vice Night Drive",     "mood",  "synthwave retrowave night drive official audio" },
+    { "chill",       "Chill & Lo-Fi",        "mood",  "chill lofi hip hop beats study relax" },
+    { "workout",     "Workout & Hype",       "mood",  "workout gym motivation hip hop edm hits" },
+    { "focus",       "Deep Focus",           "mood",  "deep focus ambient electronic instrumental" },
+    { "party",       "Party & Club",         "mood",  "party dance club hits remix 2026" },
+    { "commute",     "Cruise & Road Trip",   "mood",  "road trip cruising hits feel good songs" },
+    { "feel_good",   "Feel Good Vibes",      "mood",  "feel good upbeat pop funk hits" },
+    { "gaming",      "Gaming & Phonk",       "mood",  "phonk electronic gaming montage music" },
+    { "rainy",       "Rainy Night",          "mood",  "rainy night jazz lofi chillhop" },
+    { "sunset",      "Sunset Beach",         "mood",  "tropical house sunset beach lounge mix" },
+    /* Music Types / Genres */
+    { "hiphop",      "Hip-Hop & Rap",        "genre", "hip hop rap top hits official audio" },
+    { "pop",         "Pop Hits",             "genre", "top pop hits 2026 official audio" },
+    { "electronic",  "Electronic & EDM",     "genre", "electronic edm festival hits official audio" },
+    { "house",       "House & Deep House",   "genre", "deep house tech house club mix" },
+    { "techno",      "Techno & Underground", "genre", "melodic techno dark techno berlin" },
+    { "dnb",         "Drum & Bass",          "genre", "liquid drum and bass dnb hits" },
+    { "rock",        "Rock & Alternative",   "genre", "rock alternative greatest hits official audio" },
+    { "metal",       "Metal & Hard Rock",    "genre", "heavy metal hard rock classics official audio" },
+    { "rnb",         "R&B & Soul",           "genre", "r&b soul smooth hits official audio" },
+    { "jazz",        "Jazz & Smooth",        "genre", "smooth jazz classic jazz quartet" },
+    { "classical",   "Classical & Score",    "genre", "classical piano orchestra masterpiece" },
+    { "latin",       "Latin & Reggaeton",    "genre", "reggaeton latin pop top hits" },
+    { "afrobeats",   "Afrobeats & Amapiano", "genre", "afrobeats amapiano top hits 2026" },
+    { "kpop",        "K-Pop Hits",           "genre", "kpop top hits 2026 official audio" },
+    { "80s",         "80s Classics",         "era",   "80s greatest hits pop rock synthpop" },
+    { "90s",         "90s Classics",         "era",   "90s hip hop pop rock greatest hits" },
+    { "2000s",       "2000s Throwbacks",     "era",   "2000s hip hop rnb pop classics" },
+    { "podcasts",    "Music & Tech Podcasts","podcast","tech gaming music podcast full episode" },
+};
+
+static const char *const YTM_CHART_CC[][2] = {
+    { "ZZ", "Global" }, { "US", "United States" }, { "GB", "United Kingdom" }, { "IL", "Israel" },
+    { "DE", "Germany" }, { "FR", "France" }, { "ES", "Spain" }, { "IT", "Italy" },
+    { "BR", "Brazil" }, { "JP", "Japan" }, { "KR", "South Korea" }, { "CA", "Canada" },
+    { "AU", "Australia" }, { "NL", "Netherlands" }, { "MX", "Mexico" }, { "IN", "India" }
+};
+
+int ytm_is_uri(const char *url) {
+    if (!url) return 0;
+    if (!strncmp(url, "ytm://", 6)) return 1;
+    const char *h = strstr(url, "://");
+    if (!h) return 0;
+    h += 3;
+    if (!strncasecmp(h, "www.", 4)) h += 4;
+    else if (!strncasecmp(h, "m.", 2)) h += 2;
+    return !strncasecmp(h, "music.youtube.com/", 18) || !strncasecmp(h, "youtube.com/", 12) || !strncasecmp(h, "youtu.be/", 9);
+}
+
+static int valid_vid(const char *s) {
+    for (int i = 0; i < 11; i++) {
+        unsigned char c = (unsigned char)s[i];
+        if (!(isalnum(c) || c == '_' || c == '-')) return 0;
+    }
+    return 1;
+}
+
+int ytm_extract_video_id(const char *in, char out[16]) {
+    if (!in || !out) return 0;
+    out[0] = 0;
+    if (!strncmp(in, "ytm://", 6)) in += 6;
+    if (strlen(in) == 11 && valid_vid(in)) { memcpy(out, in, 11); out[11] = 0; return 1; }
+    const char *p = strstr(in, "v=");
+    if (p && (p == in || p[-1] == '?' || p[-1] == '&') && strlen(p + 2) >= 11 && valid_vid(p + 2)) {
+        memcpy(out, p + 2, 11); out[11] = 0; return 1;
+    }
+    p = strstr(in, "youtu.be/");
+    if (p && strlen(p + 9) >= 11 && valid_vid(p + 9)) {
+        memcpy(out, p + 9, 11); out[11] = 0; return 1;
+    }
+    p = strstr(in, "/shorts/");
+    if (p && strlen(p + 8) >= 11 && valid_vid(p + 8)) {
+        memcpy(out, p + 8, 11); out[11] = 0; return 1;
+    }
+    return 0;
+}
+
+int ytm_extract_playlist_id(const char *in, char *out, size_t cap) {
+    if (!in || !out || cap < 8) return 0;
+    out[0] = 0;
+    const char *p = strstr(in, "list=");
+    if (p) {
+        p += 5;
+        size_t n = strcspn(p, "&# \r\n");
+        if (n >= 2 && n < cap) { memcpy(out, p, n); out[n] = 0; return 1; }
+    }
+    if (!strstr(in, "://") && strlen(in) >= 2 && strlen(in) < cap) {
+        const char *s = !strncmp(in, "VL", 2) ? in + 2 : in;
+        size_t n = strlen(s);
+        for (size_t i = 0; i < n; i++)
+            if (!(isalnum((unsigned char)s[i]) || s[i] == '_' || s[i] == '-')) return 0;
+        snprintf(out, cap, "%s", s);
+        return 1;
+    }
+    return 0;
+}
+
+void ytm_clean_artist(char *s) {
+    if (!s) return;
+    static const char *const tails[] = { " - Topic", " VEVO", "VEVO", " Official" };
+    for (size_t i = 0; i < sizeof tails / sizeof *tails; i++) {
+        size_t sl = strlen(s), tl = strlen(tails[i]);
+        if (sl > tl && !strcasecmp(s + sl - tl, tails[i])) s[sl - tl] = 0;
+    }
+    size_t n = strlen(s);
+    while (n > 0 && s[n - 1] == ' ') s[--n] = 0;
+}
+
+static size_t jesc(char *out, size_t o, size_t cap, const char *s) {
+    if (o + 2 < cap) out[o++] = '"';
+    for (; s && *s && o + 8 < cap; s++) {
+        unsigned char c = (unsigned char)*s;
+        if (c == '"' || c == '\\') { out[o++] = '\\'; out[o++] = (char)c; }
+        else if (c < 0x20) o += (size_t)snprintf(out + o, cap - o, "\\u%04x", c);
+        else out[o++] = (char)c;
+    }
+    if (o + 1 < cap) out[o++] = '"';
+    out[o] = 0;
+    return o;
+}
+
+size_t ytm_catalog_json(char *out, size_t cap) {
+    size_t o = (size_t)snprintf(out, cap, "{\"moods\":[");
+    for (size_t i = 0; i < sizeof YTM_MOODS / sizeof *YTM_MOODS && o + 180 < cap; i++) {
+        o += (size_t)snprintf(out + o, cap - o, "%s{\"id\":", i ? "," : "");
+        o = jesc(out, o, cap, YTM_MOODS[i].id);
+        o += (size_t)snprintf(out + o, cap - o, ",\"label\":");
+        o = jesc(out, o, cap, YTM_MOODS[i].label);
+        o += (size_t)snprintf(out + o, cap - o, ",\"group\":");
+        o = jesc(out, o, cap, YTM_MOODS[i].group);
+        o += (size_t)snprintf(out + o, cap - o, "}");
+    }
+    o += (size_t)snprintf(out + o, cap - o, "],\"charts\":[");
+    for (size_t i = 0; i < sizeof YTM_CHART_CC / sizeof *YTM_CHART_CC && o + 80 < cap; i++) {
+        o += (size_t)snprintf(out + o, cap - o, "%s{\"cc\":", i ? "," : "");
+        o = jesc(out, o, cap, YTM_CHART_CC[i][0]);
+        o += (size_t)snprintf(out + o, cap - o, ",\"name\":");
+        o = jesc(out, o, cap, YTM_CHART_CC[i][1]);
+        o += (size_t)snprintf(out + o, cap - o, "}");
+    }
+    o += (size_t)snprintf(out + o, cap - o, "]}");
+    return o;
+}
+
+static void unescape_json(char *s) {
+    char *o = s;
+    for (; *s; s++) {
+        if (*s != '\\' || !s[1]) { *o++ = *s; continue; }
+        s++;
+        if (*s == 'u' && strlen(s) >= 5) {
+            char hx[5] = { s[1], s[2], s[3], s[4], 0 };
+            unsigned c = (unsigned)strtoul(hx, NULL, 16);
+            s += 4;
+            if (c < 0x80) *o++ = (char)c;
+            else if (c < 0x800) { *o++ = (char)(0xC0 | (c >> 6)); *o++ = (char)(0x80 | (c & 0x3F)); }
+            else { *o++ = (char)(0xE0 | (c >> 12)); *o++ = (char)(0x80 | ((c >> 6) & 0x3F)); *o++ = (char)(0x80 | (c & 0x3F)); }
+        } else if (*s == 'n' || *s == 'r' || *s == 't') *o++ = ' ';
+        else *o++ = *s;
+    }
+    *o = 0;
+}
+
+static const char *find_jstr_in(const char *from, const char *end, const char *key, char *out, size_t cap) {
+    char pat[64];
+    int pl = snprintf(pat, sizeof pat, "\"%s\":\"", key);
+    for (const char *p = from; p + pl < end; p++) {
+        if (memcmp(p, pat, (size_t)pl)) continue;
+        const char *v = p + pl, *e = v;
+        while (e < end && *e && *e != '"') e += (*e == '\\' && e + 1 < end) ? 2 : 1;
+        size_t n = (size_t)(e - v);
+        if (n >= cap) n = cap - 1;
+        memcpy(out, v, n);
+        out[n] = 0;
+        unescape_json(out);
+        return e < end ? e + 1 : e;
+    }
+    return NULL;
+}
+
+static int parse_dur_text(const char *s) {
+    int a = 0, b = 0, c = 0;
+    int n = sscanf(s, "%d:%d:%d", &a, &b, &c);
+    if (n == 3) return a * 3600 + b * 60 + c;
+    if (n == 2) return a * 60 + b;
+    return 0;
+}
+
+static void tidy_col(char *s) {
+    for (; *s; s++)
+        if (*s == '\t' || *s == '\n' || *s == '\r' || *s == '=' || *s == '|') *s = ' ';
+}
+
+/* Walks an InnerTube JSON response (WEB_REMIX musicResponsiveListItemRenderer, playlistPanelVideoRenderer,
+ * or videoRenderer) and extracts distinct track entries. */
+int ytm_parse_tracks_json(const char *json, struct ytm_track *rows, int max) {
+    if (!json || !rows || max <= 0) return 0;
+    int n = 0;
+    const char *p = json;
+    while (n < max && (p = strstr(p, "\"videoId\":\""))) {
+        const char *vid = p + 11;
+        if (strlen(vid) < 12 || !valid_vid(vid) || vid[11] != '"') { p += 11; continue; }
+        char id[16];
+        memcpy(id, vid, 11); id[11] = 0;
+        int dup = 0;
+        for (int i = 0; i < n; i++) if (!strcmp(rows[i].id, id)) { dup = 1; break; }
+        if (dup) { p += 22; continue; }
+
+        /* Look in a window around this videoId for title, artist, duration, thumbnail */
+        const char *win_start = (p - json > 1500) ? p - 1500 : json;
+        const char *win_end = p + 2400;
+        const char *jend = p + strlen(p);
+        if (win_end > jend) win_end = jend;
+
+        struct ytm_track t;
+        memset(&t, 0, sizeof t);
+        snprintf(t.id, sizeof t.id, "%s", id);
+
+        /* Extract title from "title":{"runs":[{"text":"..."}]} or "text":"..." near videoId */
+        const char *tp = strstr(p, "\"title\"");
+        if (!tp || tp > win_end) {
+            const char *scan = win_start;
+            while ((scan = strstr(scan, "\"title\"")) && scan < p) tp = scan, scan += 7;
+        }
+        if (tp && tp < win_end) {
+            if (!find_jstr_in(tp, win_end, "text", t.title, sizeof t.title))
+                find_jstr_in(tp, win_end, "simpleText", t.title, sizeof t.title);
+        }
+        if (!t.title[0]) {
+            /* WEB_REMIX flexColumns often place the title right before or after videoId */
+            const char *q = strstr(win_start, "\"flexColumns\"");
+            if (q && q < win_end) find_jstr_in(q, win_end, "text", t.title, sizeof t.title);
+        }
+
+        /* Artist: look for "longBylineText" / "shortBylineText" / "ownerText" / second flexColumn text */
+        static const char *const akeys[] = { "\"longBylineText\"", "\"shortBylineText\"", "\"ownerText\"", "\"subtitle\"" };
+        for (size_t k = 0; k < sizeof akeys / sizeof *akeys && !t.artist[0]; k++) {
+            const char *ap = strstr(p, akeys[k]);
+            if (ap && ap < win_end) {
+                if (!find_jstr_in(ap, win_end, "text", t.artist, sizeof t.artist))
+                    find_jstr_in(ap, win_end, "simpleText", t.artist, sizeof t.artist);
+            }
+        }
+        if (!t.artist[0] && t.title[0]) {
+            /* Try second "text":"..." after title in flexColumns */
+            const char *after = strstr(win_start, t.title);
+            if (after && after < win_end) {
+                after += strlen(t.title);
+                char cand[96] = "";
+                const char *nxt = after;
+                for (int hops = 0; hops < 4 && nxt && nxt < win_end; hops++) {
+                    nxt = find_jstr_in(nxt, win_end, "text", cand, sizeof cand);
+                    if (!nxt) break;
+                    if (cand[0] && strcmp(cand, " • ") && strcmp(cand, " & ") && strcmp(cand, "Song") &&
+                        strcmp(cand, "Video") && !strchr(cand, ':') && !strstr(cand, "plays") && !strstr(cand, "views")) {
+                        snprintf(t.artist, sizeof t.artist, "%s", cand);
+                        break;
+                    }
+                }
+            }
+        }
+        ytm_clean_artist(t.artist);
+
+        /* Duration */
+        const char *lp = strstr(p, "\"lengthText\"");
+        if (lp && lp < win_end) {
+            char dtxt[32] = "";
+            if (find_jstr_in(lp, win_end, "simpleText", dtxt, sizeof dtxt) || find_jstr_in(lp, win_end, "text", dtxt, sizeof dtxt))
+                t.dur_s = parse_dur_text(dtxt);
+        }
+        if (!t.dur_s) {
+            const char *ds = strstr(p, "\"lengthSeconds\":\"");
+            if (ds && ds < win_end) t.dur_s = atoi(ds + 17);
+        }
+        if (!t.dur_s) {
+            const char *q = strstr(win_start, "\"flexColumns\"");
+            if (q && q < win_end) {
+                char cand[32] = "";
+                const char *nxt = q;
+                for (int hops = 0; hops < 12 && nxt && nxt < win_end && !t.dur_s; hops++) {
+                    nxt = find_jstr_in(nxt, win_end, "text", cand, sizeof cand);
+                    if (!nxt) break;
+                    if (isdigit((unsigned char)cand[0]) && strchr(cand, ':')) {
+                        int d = parse_dur_text(cand);
+                        if (d > 0 && d < 86400) t.dur_s = d;
+                    }
+                }
+            }
+        }
+
+        /* Thumbnail: always valid via i.ytimg.com even if omitted */
+        snprintf(t.thumb, sizeof t.thumb, "https://i.ytimg.com/vi/%s/hqdefault.jpg", id);
+        tidy_col(t.title);
+        tidy_col(t.artist);
+        if (t.title[0]) rows[n++] = t;
+        p += 22;
+    }
+    return n;
+}
+
+#ifndef YTM_NO_NET
+
+static void safe_fn(char *s) {
+    for (; *s; s++)
+        if (strchr("/\\:*?\"<>|=|", *s)) *s = '_';
+}
+
+void ytm_prefs_get(const char *dir, int *quality, int *endless) {
+    int q = 2, e = 1;
+    char path[256], line[128];
+    snprintf(path, sizeof path, "%s/ytm_prefs.txt", dir);
+    FILE *f = fopen(path, "r");
+    while (f && fgets(line, sizeof line, f)) {
+        int v;
+        if (sscanf(line, "quality=%d", &v) == 1 && v >= 0 && v <= 2) q = v;
+        if (sscanf(line, "endless=%d", &v) == 1) e = !!v;
+    }
+    if (f) fclose(f);
+    if (quality) *quality = q;
+    if (endless) *endless = e;
+}
+
+static void ytm_prefs_save(const char *dir, int quality, int endless) {
+    char path[256];
+    snprintf(path, sizeof path, "%s/ytm_prefs.txt", dir);
+    FILE *f = fopen(path, "w");
+    if (f) { fprintf(f, "quality=%d\nendless=%d\n", quality, endless); fclose(f); }
+}
+
+/* ---- Google TV Device Code OAuth ---- */
+struct ytm_tokens {
+    char access[512];
+    char refresh[512];
+    char device_code[256];
+    char user_code[32];
+    char verify_url[128];
+    long long expires_at;
+};
+
+static int ytm_tok_load(const char *dir, struct ytm_tokens *t) {
+    memset(t, 0, sizeof *t);
+    char path[256], line[600];
+    snprintf(path, sizeof path, "%s/ytm_auth.txt", dir);
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    while (fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (!strncmp(line, "access=", 7)) snprintf(t->access, sizeof t->access, "%s", line + 7);
+        else if (!strncmp(line, "refresh=", 8)) snprintf(t->refresh, sizeof t->refresh, "%s", line + 8);
+        else if (!strncmp(line, "device=", 7)) snprintf(t->device_code, sizeof t->device_code, "%s", line + 7);
+        else if (!strncmp(line, "user_code=", 10)) snprintf(t->user_code, sizeof t->user_code, "%s", line + 10);
+        else if (!strncmp(line, "verify_url=", 11)) snprintf(t->verify_url, sizeof t->verify_url, "%s", line + 11);
+        else if (!strncmp(line, "expires=", 8)) t->expires_at = atoll(line + 8);
+    }
+    fclose(f);
+    return t->refresh[0] != 0;
+}
+
+static void ytm_tok_save(const char *dir, const struct ytm_tokens *t) {
+    char path[256], tmp[264];
+    snprintf(path, sizeof path, "%s/ytm_auth.txt", dir);
+    snprintf(tmp, sizeof tmp, "%s/ytm_auth.txt.tmp", dir);
+    FILE *f = fopen(tmp, "w");
+    if (!f) return;
+    fprintf(f, "access=%s\nrefresh=%s\ndevice=%s\nuser_code=%s\nverify_url=%s\nexpires=%lld\n",
+            t->access, t->refresh, t->device_code, t->user_code, t->verify_url, t->expires_at);
+    fclose(f);
+    rename(tmp, path);
+}
+
+static int ytm_get_bearer(const char *dir, char *out, size_t cap) {
+    struct ytm_tokens t;
+    if (!ytm_tok_load(dir, &t) || !t.refresh[0]) return 0;
+    long long now = (long long)time(NULL);
+    if (t.access[0] && t.expires_at > now + 60) {
+        snprintf(out, cap, "%s", t.access);
+        return 1;
+    }
+    char body[1024], resp[4096];
+    snprintf(body, sizeof body, "client_id=%s&client_secret=%s&refresh_token=%s&grant_type=refresh_token",
+             YTM_TV_CLIENT_ID, YTM_TV_CLIENT_SECRET, t.refresh);
+    const char *hdrs[] = { "Content-Type: application/x-www-form-urlencoded", NULL };
+    size_t len = 0;
+    if (http_request("https://oauth2.googleapis.com/token", hdrs, body, resp, sizeof resp, &len) == 200) {
+        if (find_jstr_in(resp, resp + len, "access_token", t.access, sizeof t.access)) {
+            const char *ex = strstr(resp, "\"expires_in\":");
+            t.expires_at = now + (ex ? atol(ex + 13) : 3500);
+            ytm_tok_save(dir, &t);
+            snprintf(out, cap, "%s", t.access);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static long innertube_post(const char *endpoint, const char *body, const char *bearer, char *out, size_t cap, size_t *len) {
+    char url[256], auth[600];
+    snprintf(url, sizeof url, "%s?key=%s&prettyPrint=false", endpoint, YTM_API_KEY);
+    const char *hdrs[5];
+    int n = 0;
+    hdrs[n++] = "Content-Type: application/json";
+    hdrs[n++] = "Origin: https://music.youtube.com";
+    if (bearer && bearer[0]) {
+        snprintf(auth, sizeof auth, "Authorization: Bearer %s", bearer);
+        hdrs[n++] = auth;
+    }
+    hdrs[n] = NULL;
+    return http_request(url, hdrs, body, out, cap, len);
+}
+
+/* Writes tracks to <dir>/ytmusic.list, ytmusic.parts, ytmusic.sources, and caches covers. */
+static int ytm_write_list(const char *dir, const char *source_name, const struct ytm_track *rows, int n) {
+    char path[300], tmp[310], cdir[300];
+    snprintf(cdir, sizeof cdir, "%s/ytmcovers", dir);
+    mkdir(cdir, 0755);
+
+    snprintf(tmp, sizeof tmp, "%s/ytmusic.list.tmp", dir);
+    snprintf(path, sizeof path, "%s/ytmusic.list", dir);
+    FILE *fl = fopen(tmp, "w");
+    char ptmp[310], ppath[300];
+    snprintf(ptmp, sizeof ptmp, "%s/ytmusic.parts.tmp", dir);
+    snprintf(ppath, sizeof ppath, "%s/ytmusic.parts", dir);
+    FILE *fp = fopen(ptmp, "w");
+    if (!fl || !fp) { if (fl) fclose(fl); if (fp) fclose(fp); return -1; }
+
+    int written = 0;
+    for (int i = 0; i < n && written < YTM_MAX_TRACKS; i++) {
+        char name[256];
+        if (rows[i].artist[0]) snprintf(name, sizeof name, "%s - %s", rows[i].artist, rows[i].title);
+        else snprintf(name, sizeof name, "%s", rows[i].title);
+        tidy_col(name);
+        fprintf(fl, "%s=ytm://%s\n", name, rows[i].id);
+        fprintf(fp, "%s\t%s\t%s\n", rows[i].artist[0] ? rows[i].artist : "YouTube Music", rows[i].title, source_name);
+        written++;
+    }
+    fclose(fl);
+    fclose(fp);
+    rename(tmp, path);
+    rename(ptmp, ppath);
+
+    snprintf(path, sizeof path, "%s/ytmusic.sources", dir);
+    FILE *fs = fopen(path, "w");
+    if (fs) { fprintf(fs, "%s\t%d\n", source_name, written); fclose(fs); }
+
+    /* Fetch missing cover art for first 32 tracks asynchronously/eagerly (lightweight hqdefault ~15 KB each) */
+    char *img = malloc(256 * 1024);
+    void *keep = NULL;
+    for (int i = 0; img && i < written && i < 32; i++) {
+        char name[256], safe[256], cp[400];
+        if (rows[i].artist[0]) snprintf(name, sizeof name, "%s - %s", rows[i].artist, rows[i].title);
+        else snprintf(name, sizeof name, "%s", rows[i].title);
+        tidy_col(name);
+        snprintf(safe, sizeof safe, "%s", name);
+        safe_fn(safe);
+        snprintf(cp, sizeof cp, "%s/%s.jpg", cdir, safe);
+        if (!access(cp, F_OK)) continue;
+        size_t ilen = 0;
+        if (http_fetch(&keep, rows[i].thumb, img, 256 * 1024, &ilen) == 200 && ilen > 100) {
+            FILE *cf = fopen(cp, "wb");
+            if (cf) { fwrite(img, 1, ilen, cf); fclose(cf); chmod(cp, 0644); }
+        }
+    }
+    http_keep_close(&keep);
+    free(img);
+    return written;
+}
+
+int ytm_resolve_stream(const char *uri, int quality, char *out_url, size_t url_cap,
+                       char *title, size_t title_cap, int *is_hls, long *dur_ms,
+                       char *codec_out, size_t codec_cap) {
+    char vid[16];
+    if (!ytm_extract_video_id(uri, vid)) return -1;
+    if (is_hls) *is_hls = 0;
+    if (dur_ms) *dur_ms = 0;
+    if (codec_out && codec_cap) codec_out[0] = 0;
+
+    static const struct { const char *name, *ver, *extra; } clients[] = {
+        { "ANDROID_VR", "1.60.19", "\"androidSdkVersion\":32,\"osName\":\"Android\",\"osVersion\":\"12L\"" },
+        { "IOS",        "20.10.4", "\"deviceMake\":\"Apple\",\"deviceModel\":\"iPhone16,2\",\"osName\":\"iPhone\",\"osVersion\":\"18.3.1\"" },
+        { "ANDROID_MUSIC", "7.29.52", "\"androidSdkVersion\":34,\"osName\":\"Android\",\"osVersion\":\"14\"" },
+        { "TVHTML5_SIMPLY_EMBEDDED_PLAYER", "2.0", "\"deviceMake\":\"Sony\",\"deviceModel\":\"PS5\"" }
+    };
+    /* Preferred AAC itags by quality: 0=saver(139,140), 1=standard(140,139), 2=high(141,140,139) */
+    static const int pref[3][3] = { { 139, 140, 141 }, { 140, 139, 141 }, { 141, 140, 139 } };
+    int q = quality < 0 ? 0 : quality > 2 ? 2 : quality;
+
+    char *json = malloc(512 * 1024);
+    if (!json) return -1;
+    int rc = -1;
+
+    for (size_t c = 0; c < sizeof clients / sizeof *clients && rc != 0; c++) {
+        char req[1024];
+        snprintf(req, sizeof req,
+                 "{\"context\":{\"client\":{\"clientName\":\"%s\",\"clientVersion\":\"%s\",%s,\"hl\":\"en\",\"gl\":\"US\"}},"
+                 "\"videoId\":\"%s\",\"contentCheckOk\":true,\"racyCheckOk\":true}",
+                 clients[c].name, clients[c].ver, clients[c].extra, vid);
+        size_t len = 0;
+        if (innertube_post(YTM_BASE "/player", req, NULL, json, 512 * 1024, &len) != 200 || len < 64) continue;
+        const char *end = json + len;
+
+        /* Extract title & author if requested */
+        if (title && title_cap) {
+            char ti[160] = "", au[96] = "";
+            const char *vd = strstr(json, "\"videoDetails\"");
+            if (vd) {
+                find_jstr_in(vd, end, "title", ti, sizeof ti);
+                find_jstr_in(vd, end, "author", au, sizeof au);
+                ytm_clean_artist(au);
+                if (au[0] && ti[0]) snprintf(title, title_cap, "%s - %s", au, ti);
+                else if (ti[0]) snprintf(title, title_cap, "%s", ti);
+                const char *ls = strstr(vd, "\"lengthSeconds\":\"");
+                if (ls && dur_ms) *dur_ms = atol(ls + 17) * 1000L;
+            }
+        }
+
+        /* 1. Try direct AAC M4A adaptiveFormats matching preferred itag */
+        const char *af = strstr(json, "\"adaptiveFormats\"");
+        if (af) {
+            for (int k = 0; k < 3 && rc != 0; k++) {
+                char pat[24];
+                snprintf(pat, sizeof pat, "\"itag\":%d,", pref[q][k]);
+                const char *hit = strstr(af, pat);
+                if (!hit) continue;
+                const char *obj_end = strchr(hit, '}');
+                if (!obj_end || obj_end > end) obj_end = end;
+                if (find_jstr_in(hit, obj_end, "url", out_url, url_cap) && !strncmp(out_url, "http", 4)) {
+                    if (is_hls) *is_hls = 0;
+                    if (codec_out && codec_cap)
+                        snprintf(codec_out, codec_cap, "AAC %dk", pref[q][k] == 141 ? 256 : pref[q][k] == 140 ? 128 : 48);
+                    const char *ad = strstr(hit, "\"approxDurationMs\":\"");
+                    if (ad && ad < obj_end && dur_ms && !*dur_ms) *dur_ms = atol(ad + 20);
+                    rc = 0;
+                }
+            }
+        }
+
+        /* 2. Fallback: HLS manifest URL (supported natively by hls_aac.c) */
+        if (rc != 0) {
+            char hls[1024] = "";
+            if (find_jstr_in(json, end, "hlsManifestUrl", hls, sizeof hls) && !strncmp(hls, "http", 4)) {
+                snprintf(out_url, url_cap, "%s", hls);
+                if (is_hls) *is_hls = 1;
+                if (codec_out && codec_cap) snprintf(codec_out, codec_cap, "HLS AAC");
+                rc = 0;
+            }
+        }
+    }
+    free(json);
+    return rc;
+}
+
+static int ytm_has_ci(const char *hay, const char *needle) {
+    if (!hay || !needle || !needle[0]) return 0;
+    size_t nl = strlen(needle);
+    for (; *hay; hay++) {
+        size_t i = 0;
+        while (i < nl && hay[i] && tolower((unsigned char)hay[i]) == tolower((unsigned char)needle[i])) i++;
+        if (i == nl) return 1;
+    }
+    return 0;
+}
+
+static int score_match(const struct ytm_track *t, const char *artist, const char *title, long dur_ms) {
+    int score = 0;
+    if (title[0] && ytm_has_ci(t->title, title)) score += 40;
+    if (artist[0] && (ytm_has_ci(t->artist, artist) || ytm_has_ci(t->title, artist))) score += 35;
+    if (ytm_has_ci(t->title, "remix") && !ytm_has_ci(title, "remix")) score -= 25;
+    if (ytm_has_ci(t->title, "cover") && !ytm_has_ci(title, "cover")) score -= 25;
+    if (ytm_has_ci(t->title, "live") && !ytm_has_ci(title, "live")) score -= 15;
+    if (dur_ms > 0 && t->dur_s > 0) {
+        long diff = labs((long)t->dur_s * 1000L - dur_ms);
+        if (diff <= 5000) score += 25;
+        else if (diff <= 15000) score += 15;
+        else if (diff > 60000) score -= 20;
+    }
+    return score;
+}
+
+int ytm_match_track(const char *artist, const char *title, long dur_ms, char out_id[16]) {
+    char q[300], qesc[600], body[1024];
+    snprintf(q, sizeof q, "%s %s", artist ? artist : "", title ? title : "");
+    jesc(qesc, 0, sizeof qesc, q);
+    snprintf(body, sizeof body,
+             "{\"context\":{\"client\":{\"clientName\":\"WEB_REMIX\",\"clientVersion\":\"1.20261201.01.00\",\"hl\":\"en\",\"gl\":\"US\"}},"
+             "\"query\":%s,\"params\":\"EgWKAQIIAWoKEAMQBBAJEAoQBQ%%3D%%3D\"}", qesc);
+    char *json = malloc(384 * 1024);
+    if (!json) return -1;
+    size_t len = 0;
+    int rc = -1;
+    if (innertube_post(YTM_MUSIC_BASE "/search", body, NULL, json, 384 * 1024, &len) == 200) {
+        struct ytm_track rows[10];
+        int n = ytm_parse_tracks_json(json, rows, 10);
+        int best = -1, bscore = -9999;
+        for (int i = 0; i < n; i++) {
+            int sc = score_match(&rows[i], artist ? artist : "", title ? title : "", dur_ms);
+            if (sc > bscore) { bscore = sc; best = i; }
+        }
+        if (best >= 0) {
+            snprintf(out_id, 16, "%s", rows[best].id);
+            rc = 0;
+        }
+    }
+    free(json);
+    return rc;
+}
+
+int ytm_related_tracks(const char *dir, const char *video_id, struct ytm_track *rows, int max) {
+    char bearer[512] = "", body[512];
+    ytm_get_bearer(dir, bearer, sizeof bearer);
+    snprintf(body, sizeof body,
+             "{\"context\":{\"client\":{\"clientName\":\"WEB_REMIX\",\"clientVersion\":\"1.20261201.01.00\",\"hl\":\"en\",\"gl\":\"US\"}},"
+             "\"videoId\":\"%s\",\"playlistId\":\"RDAMVM%s\"}", video_id, video_id);
+    char *json = malloc(384 * 1024);
+    if (!json) return 0;
+    size_t len = 0;
+    int n = 0;
+    if (innertube_post(YTM_MUSIC_BASE "/next", body, bearer[0] ? bearer : NULL, json, 384 * 1024, &len) == 200)
+        n = ytm_parse_tracks_json(json, rows, max);
+    free(json);
+    return n;
+}
+
+static size_t tracks_to_json(const struct ytm_track *rows, int n, char *out, size_t cap) {
+    size_t o = 0;
+    out[o++] = '[';
+    for (int i = 0; i < n && o + 600 < cap; i++) {
+        o += (size_t)snprintf(out + o, cap - o, "%s{\"id\":", i ? "," : "");
+        o = jesc(out, o, cap, rows[i].id);
+        o += (size_t)snprintf(out + o, cap - o, ",\"title\":");
+        o = jesc(out, o, cap, rows[i].title);
+        o += (size_t)snprintf(out + o, cap - o, ",\"artist\":");
+        o = jesc(out, o, cap, rows[i].artist);
+        o += (size_t)snprintf(out + o, cap - o, ",\"dur\":%d,\"thumb\":", rows[i].dur_s);
+        o = jesc(out, o, cap, rows[i].thumb);
+        o += (size_t)snprintf(out + o, cap - o, "}");
+    }
+    out[o++] = ']';
+    out[o] = 0;
+    return o;
+}
+
+int ytm_web_op(const char *dir, const char *op, char *body, char *out, size_t cap) {
+    char *f[4] = { "", "", "", "" };
+    int nf = 0;
+    for (char *p = body; p && nf < 4; nf++) {
+        char *nl = strchr(p, '\n');
+        f[nf] = p;
+        if (nl) { *nl = 0; if (nl > p && nl[-1] == '\r') nl[-1] = 0; }
+        p = nl ? nl + 1 : NULL;
+    }
+
+    if (!strcmp(op, "catalog")) return (int)ytm_catalog_json(out, cap);
+
+    if (!strcmp(op, "status")) {
+        struct ytm_tokens t;
+        int signed_in = ytm_tok_load(dir, &t);
+        int quality = 2, endless = 1;
+        ytm_prefs_get(dir, &quality, &endless);
+        size_t o = (size_t)snprintf(out, cap, "{\"signed_in\":%s,\"quality\":%d,\"endless\":%s,\"pending_code\":",
+                                    signed_in ? "true" : "false", quality, endless ? "true" : "false");
+        o = jesc(out, o, cap, (!signed_in && t.user_code[0]) ? t.user_code : "");
+        o += (size_t)snprintf(out + o, cap - o, ",\"verify_url\":");
+        o = jesc(out, o, cap, (!signed_in && t.verify_url[0]) ? t.verify_url : "https://www.google.com/device");
+        o += (size_t)snprintf(out + o, cap - o, "}");
+        return (int)o;
+    }
+
+    if (!strcmp(op, "prefs")) {
+        int q = atoi(f[0]), e = atoi(f[1]);
+        if (q < 0) q = 0;
+        if (q > 2) q = 2;
+        ytm_prefs_save(dir, q, !!e);
+        return snprintf(out, cap, "{\"ok\":true,\"quality\":%d,\"endless\":%s}", q, e ? "true" : "false");
+    }
+
+    if (!strcmp(op, "auth_start")) {
+        char req[256], resp[2048];
+        snprintf(req, sizeof req, "client_id=%s&scope=http://gdata.youtube.com%%20https://www.googleapis.com/auth/youtube", YTM_TV_CLIENT_ID);
+        const char *hdrs[] = { "Content-Type: application/x-www-form-urlencoded", NULL };
+        size_t len = 0;
+        long st = http_request("https://oauth2.googleapis.com/device/code", hdrs, req, resp, sizeof resp, &len);
+        if (st != 200) return -snprintf(out, cap, "{\"error\":\"Google device code service did not answer (HTTP %ld)\"}", st);
+        struct ytm_tokens t;
+        memset(&t, 0, sizeof t);
+        find_jstr_in(resp, resp + len, "device_code", t.device_code, sizeof t.device_code);
+        find_jstr_in(resp, resp + len, "user_code", t.user_code, sizeof t.user_code);
+        if (!find_jstr_in(resp, resp + len, "verification_url", t.verify_url, sizeof t.verify_url))
+            snprintf(t.verify_url, sizeof t.verify_url, "https://www.google.com/device");
+        ytm_tok_save(dir, &t);
+        size_t o = (size_t)snprintf(out, cap, "{\"user_code\":");
+        o = jesc(out, o, cap, t.user_code);
+        o += (size_t)snprintf(out + o, cap - o, ",\"verification_url\":");
+        o = jesc(out, o, cap, t.verify_url);
+        o += (size_t)snprintf(out + o, cap - o, "}");
+        return (int)o;
+    }
+
+    if (!strcmp(op, "auth_poll")) {
+        struct ytm_tokens t;
+        ytm_tok_load(dir, &t);
+        if (!t.device_code[0]) return -snprintf(out, cap, "{\"error\":\"No active sign-in code\"}");
+        char req[640], resp[4096];
+        snprintf(req, sizeof req,
+                 "client_id=%s&client_secret=%s&device_code=%s&grant_type=urn:ietf:params:oauth:grant-type:device_code",
+                 YTM_TV_CLIENT_ID, YTM_TV_CLIENT_SECRET, t.device_code);
+        const char *hdrs[] = { "Content-Type: application/x-www-form-urlencoded", NULL };
+        size_t len = 0;
+        long st = http_request("https://oauth2.googleapis.com/token", hdrs, req, resp, sizeof resp, &len);
+        if (st == 200 && find_jstr_in(resp, resp + len, "access_token", t.access, sizeof t.access)) {
+            find_jstr_in(resp, resp + len, "refresh_token", t.refresh, sizeof t.refresh);
+            t.expires_at = (long long)time(NULL) + 3500;
+            t.device_code[0] = t.user_code[0] = 0;
+            ytm_tok_save(dir, &t);
+            return snprintf(out, cap, "{\"signed_in\":true}");
+        }
+        return snprintf(out, cap, "{\"signed_in\":false,\"pending\":true}");
+    }
+
+    if (!strcmp(op, "auth_logout")) {
+        char path[256];
+        snprintf(path, sizeof path, "%s/ytm_auth.txt", dir);
+        remove(path);
+        return snprintf(out, cap, "{\"signed_in\":false}");
+    }
+
+    if (!strcmp(op, "playlists")) {
+        char bearer[512] = "";
+        if (!ytm_get_bearer(dir, bearer, sizeof bearer))
+            return snprintf(out, cap, "[{\"id\":\"LM\",\"title\":\"Liked Music (Sign in to sync)\",\"sub\":\"Sign in via TV code\"}]");
+        char *json = malloc(512 * 1024);
+        if (!json) return -snprintf(out, cap, "{\"error\":\"out of memory\"}");
+        const char *req = "{\"context\":{\"client\":{\"clientName\":\"TVHTML5\",\"clientVersion\":\"7.20260707.07.00\","
+                          "\"deviceMake\":\"Sony\",\"deviceModel\":\"PS5\",\"hl\":\"en\",\"gl\":\"US\"}},"
+                          "\"browseId\":\"FEplaylist_aggregation\"}";
+        size_t len = 0;
+        size_t o = (size_t)snprintf(out, cap, "[{\"id\":\"LM\",\"title\":\"Liked Music\",\"sub\":\"Your YouTube Music Likes\"}");
+        if (innertube_post(YTM_BASE "/browse", req, bearer, json, 512 * 1024, &len) == 200) {
+            const char *p = json, *end = json + len;
+            char seen[64][48]; int ns = 0;
+            while (ns < 64 && (p = strstr(p, "\"browseId\":\"VL"))) {
+                const char *id = p + 14;
+                size_t idl = strcspn(id, "\"");
+                if (idl > 2 && idl < 46) {
+                    char pid[48];
+                    memcpy(pid, id, idl); pid[idl] = 0;
+                    int dup = !strcmp(pid, "WL") || !strcmp(pid, "LM");
+                    for (int i = 0; i < ns && !dup; i++) if (!strcmp(seen[i], pid)) dup = 1;
+                    if (!dup) {
+                        snprintf(seen[ns++], 48, "%s", pid);
+                        char title[128] = "";
+                        const char *w = (p - json > 800) ? p - 800 : json;
+                        const char *tp = strstr(p, "\"title\"");
+                        if (tp && tp < end && tp - p < 1200)
+                            if (!find_jstr_in(tp, end, "text", title, sizeof title))
+                find_jstr_in(tp, end, "simpleText", title, sizeof title);
+                        if (!title[0]) find_jstr_in(w, p + 600 < end ? p + 600 : end, "simpleText", title, sizeof title);
+                        if (!title[0]) snprintf(title, sizeof title, "Playlist %s", pid);
+                        if (o + 300 < cap) {
+                            o += (size_t)snprintf(out + o, cap - o, ",{\"id\":");
+                            o = jesc(out, o, cap, pid);
+                            o += (size_t)snprintf(out + o, cap - o, ",\"title\":");
+                            o = jesc(out, o, cap, title);
+                            o += (size_t)snprintf(out + o, cap - o, ",\"sub\":\"Saved Playlist\"}");
+                        }
+                    }
+                }
+                p += 14;
+            }
+        }
+        free(json);
+        o += (size_t)snprintf(out + o, cap - o, "]");
+        return (int)o;
+    }
+
+    if (!strcmp(op, "search")) {
+        char qesc[512], req[1024];
+        jesc(qesc, 0, sizeof qesc, f[0]);
+        const char *mode = f[1][0] ? f[1] : "songs";
+        const char *params = !strcmp(mode, "podcasts") ? "EgWKAQJYAWoKEAMQBBAJEAoQBQ%3D%3D"
+                           : !strcmp(mode, "all")      ? ""
+                           :                             "EgWKAQIIAWoKEAMQBBAJEAoQBQ%3D%3D";
+        snprintf(req, sizeof req,
+                 "{\"context\":{\"client\":{\"clientName\":\"WEB_REMIX\",\"clientVersion\":\"1.20261201.01.00\",\"hl\":\"en\",\"gl\":\"US\"}},"
+                 "\"query\":%s%s%s%s}", qesc, params[0] ? ",\"params\":\"" : "", params, params[0] ? "\"" : "");
+        char *json = malloc(512 * 1024);
+        if (!json) return -snprintf(out, cap, "{\"error\":\"out of memory\"}");
+        size_t len = 0;
+        long st = innertube_post(YTM_MUSIC_BASE "/search", req, NULL, json, 512 * 1024, &len);
+        if (st != 200) { free(json); return -snprintf(out, cap, "{\"error\":\"YouTube Music search failed (HTTP %ld)\"}", st); }
+        struct ytm_track rows[30];
+        int n = ytm_parse_tracks_json(json, rows, 30);
+        free(json);
+        return (int)tracks_to_json(rows, n, out, cap);
+    }
+
+    if (!strcmp(op, "load_mood")) {
+        const char *mid = f[0], *cc = f[1][0] ? f[1] : "US";
+        const char *query = mid, *label = mid;
+        for (size_t i = 0; i < sizeof YTM_MOODS / sizeof *YTM_MOODS; i++) {
+            if (!strcmp(YTM_MOODS[i].id, mid)) { query = YTM_MOODS[i].query; label = YTM_MOODS[i].label; break; }
+        }
+        char qbuf[256], qesc[512], req[1024];
+        if (!strncmp(mid, "chart:", 6)) {
+            snprintf(qbuf, sizeof qbuf, "top songs music chart %s 2026 official audio", mid + 6);
+            query = qbuf;
+            label = mid;
+        }
+        jesc(qesc, 0, sizeof qesc, query);
+        snprintf(req, sizeof req,
+                 "{\"context\":{\"client\":{\"clientName\":\"WEB_REMIX\",\"clientVersion\":\"1.20261201.01.00\",\"hl\":\"en\",\"gl\":\"%.*s\"}},"
+                 "\"query\":%s,\"params\":\"EgWKAQIIAWoKEAMQBBAJEAoQBQ%%3D%%3D\"}", 2, cc, qesc);
+        char *json = malloc(512 * 1024);
+        if (!json) return -snprintf(out, cap, "{\"error\":\"out of memory\"}");
+        size_t len = 0;
+        long st = innertube_post(YTM_MUSIC_BASE "/search", req, NULL, json, 512 * 1024, &len);
+        if (st != 200) { free(json); return -snprintf(out, cap, "{\"error\":\"YouTube Music did not answer (HTTP %ld)\"}", st); }
+        struct ytm_track rows[40];
+        int n = ytm_parse_tracks_json(json, rows, 40);
+        free(json);
+        if (!n) return -snprintf(out, cap, "{\"error\":\"No tracks found for this mood/genre\"}");
+        int w = ytm_write_list(dir, label, rows, n);
+        return snprintf(out, cap, "{\"ok\":true,\"tracks\":%d,\"source\":\"%s\"}", w, label);
+    }
+
+    if (!strcmp(op, "load_playlist") || !strcmp(op, "load_url")) {
+        char pid[128] = "", vid[16] = "";
+        const char *label = f[1][0] ? f[1] : "YouTube Music";
+        struct ytm_track *rows = calloc(120, sizeof *rows);
+        if (!rows) return -snprintf(out, cap, "{\"error\":\"out of memory\"}");
+        int n = 0;
+        if (ytm_extract_playlist_id(f[0], pid, sizeof pid)) {
+            char bearer[512] = "", req[768];
+            ytm_get_bearer(dir, bearer, sizeof bearer);
+            char *json = malloc(768 * 1024);
+            if (json) {
+                if (!strncmp(pid, "RD", 2)) {
+                    snprintf(req, sizeof req,
+                             "{\"context\":{\"client\":{\"clientName\":\"WEB_REMIX\",\"clientVersion\":\"1.20261201.01.00\",\"hl\":\"en\",\"gl\":\"US\"}},"
+                             "\"playlistId\":\"%s\"}", pid);
+                    size_t len = 0;
+                    if (innertube_post(YTM_MUSIC_BASE "/next", req, bearer[0] ? bearer : NULL, json, 768 * 1024, &len) == 200)
+                        n = ytm_parse_tracks_json(json, rows, 120);
+                } else {
+                    snprintf(req, sizeof req,
+                             "{\"context\":{\"client\":{\"clientName\":\"%s\",\"clientVersion\":\"%s\",\"hl\":\"en\",\"gl\":\"US\"}},"
+                             "\"browseId\":\"VL%s\"}",
+                             bearer[0] ? "TVHTML5" : "WEB_REMIX",
+                             bearer[0] ? "7.20260707.07.00" : "1.20261201.01.00", pid);
+                    size_t len = 0;
+                    const char *ep = bearer[0] ? YTM_BASE "/browse" : YTM_MUSIC_BASE "/browse";
+                    if (innertube_post(ep, req, bearer[0] ? bearer : NULL, json, 768 * 1024, &len) == 200)
+                        n = ytm_parse_tracks_json(json, rows, 120);
+                }
+                free(json);
+            }
+        } else if (ytm_extract_video_id(f[0], vid)) {
+            /* Single track + seed related mix! */
+            snprintf(rows[0].id, sizeof rows[0].id, "%s", vid);
+            snprintf(rows[0].title, sizeof rows[0].title, "%s", f[1][0] ? f[1] : vid);
+            snprintf(rows[0].artist, sizeof rows[0].artist, "%s", f[2][0] ? f[2] : "YouTube Music");
+            snprintf(rows[0].thumb, sizeof rows[0].thumb, "https://i.ytimg.com/vi/%s/hqdefault.jpg", vid);
+            n = 1;
+            struct ytm_track rel[24];
+            int rn = ytm_related_tracks(dir, vid, rel, 24);
+            for (int i = 0; i < rn && n < 25; i++)
+                if (strcmp(rel[i].id, vid)) rows[n++] = rel[i];
+        }
+        if (!n) { free(rows); return -snprintf(out, cap, "{\"error\":\"Could not read playlist or song (private playlists require TV sign-in)\"}"); }
+        int w = ytm_write_list(dir, label, rows, n);
+        free(rows);
+        return snprintf(out, cap, "{\"ok\":true,\"tracks\":%d,\"source\":\"%s\"}", w, label);
+    }
+
+    return -snprintf(out, cap, "{\"error\":\"unknown ytm operation\"}");
+}
+#endif

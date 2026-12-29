@@ -1,0 +1,1442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="darkreader-lock">
+<meta name="vice-radio-version" content="1.0.0">
+<title>Vice Radio FM — GTA VI PS5 Custom Radio</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --night: #120824; --deep: #22103d; --card: rgba(18, 8, 36, .82);
+    --pink: #ff4fa3; --hot: #ff2e88; --orange: #ff9a3c; --sun: #ffd166;
+    --teal: #2de2e6; --sp: #1ed760; --yt: #ff4757; --ink: #fff3fb;
+    --dim: #c9b3e6; --line: rgba(255, 255, 255, .13); --bar: 4px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh; color: var(--ink);
+    font: 15px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: linear-gradient(180deg, #1b0738 0%, #5b146b 34%, #cf2f7f 66%, #ff8547 88%, #ffd166 100%) fixed;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 72px; }
+  header { text-align: center; padding: 6px 0 18px; }
+  h1 {
+    margin: 0; font-size: clamp(38px, 10vw, 72px); line-height: .95; font-weight: 900; font-style: italic;
+    letter-spacing: -1px; text-transform: uppercase; color: var(--ink);
+    text-shadow: 3px 3px 0 var(--hot), 6px 6px 0 rgba(18, 8, 36, .6);
+  }
+  h1 span { color: var(--sun); }
+  .tag { margin-top: 8px; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: var(--teal); }
+  .reqs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
+  .pill { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: rgba(18, 8, 36, .65); border: 1px solid var(--line); color: var(--dim); }
+  .pill.ok { color: var(--teal); border-color: rgba(45, 226, 230, .35); }
+  .pill.sp { color: var(--sp); border-color: rgba(30, 215, 96, .4); }
+  .pill.yt { color: #ff7b89; border-color: rgba(255, 71, 87, .4); }
+  .demo { text-align: center; font-size: 12px; color: var(--night); background: var(--sun); border-radius: 999px; padding: 5px 14px; display: inline-block; margin-top: 10px; font-weight: 700; }
+  .topbar { display: flex; justify-content: center; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  .card {
+    position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 18px; margin-top: 16px; backdrop-filter: blur(8px); box-shadow: 0 12px 32px rgba(10, 4, 22, .35);
+  }
+  .card h2 { margin: 0 0 12px; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: var(--teal); font-weight: 800; }
+  .card h3 { margin: 16px 0 8px; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--sun); font-weight: 700; }
+  .now { display: flex; gap: 16px; align-items: center; }
+  .cover {
+    width: 88px; height: 88px; border-radius: 14px; flex: none; background: var(--deep); position: relative; overflow: hidden;
+    display: grid; place-items: center; font-weight: 900; font-style: italic; font-size: 26px; color: var(--sun);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
+  }
+  .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cover img:not([src]) { display: none; }
+  .nowtext { flex: 1; min-width: 0; }
+  .title { font-size: 21px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+  .sub { font-size: 13px; color: var(--dim); }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .eq { display: flex; gap: 3px; align-items: flex-end; height: 24px; width: 30px; position: absolute; top: 14px; inset-inline-end: 18px; }
+  .eq i { flex: 1; background: var(--pink); border-radius: 2px; animation: eq 1s ease-in-out infinite; }
+  .eq i:nth-child(2) { animation-delay: .2s; background: var(--orange); }
+  .eq i:nth-child(3) { animation-delay: .4s; background: var(--sun); }
+  .eq i:nth-child(4) { animation-delay: .1s; background: var(--teal); }
+  .paused .eq i { animation: none; height: 20%; }
+  @keyframes eq { 0%, 100% { height: 25%; } 50% { height: 100%; } }
+  .prog { display: grid; grid-template-columns: 5ch 1fr 5ch; gap: 12px; align-items: center; margin-top: 14px; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; direction: ltr; }
+  .prog span:last-child { text-align: end; }
+  .bar { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .16); overflow: hidden; cursor: pointer; }
+  .bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: linear-gradient(90deg, var(--hot), var(--sun)); }
+  .transport { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; direction: ltr; }
+  .transport button { min-width: 50px; height: 42px; padding: 0 14px; font-size: 16px; }
+  button, .seg label {
+    font: inherit; font-weight: 700; color: var(--ink); background: rgba(255, 255, 255, .13);
+    border: 1px solid rgba(255, 255, 255, .28); border-radius: 999px; padding: 8px 15px; cursor: pointer;
+    transition: transform .08s, box-shadow .12s, background .12s;
+  }
+  button:hover:not(:disabled) { box-shadow: 0 0 0 3px var(--sun); }
+  button:active:not(:disabled) { transform: scale(.97); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.go { background: var(--hot); border-color: var(--hot); }
+  button.go:hover { background: var(--pink); }
+  button.sp { background: var(--sp); border-color: var(--sp); color: #091d10; }
+  button.yt { background: var(--yt); border-color: var(--yt); color: #fff; }
+  button.sm { padding: 5px 11px; font-size: 13px; }
+  .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label { border: 0; border-radius: 0; background: transparent; color: var(--dim); padding: 6px 12px; font-size: 13px; }
+  .seg input:checked + label { background: var(--sun); color: var(--night); }
+  .settings { display: grid; grid-template-columns: max-content 1fr 4ch; gap: 13px 14px; align-items: center; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; color: var(--dim); }
+  .settings .span2 { grid-column: 2 / -1; justify-self: start; }
+  .settings output { text-align: end; color: var(--ink); font-variant-numeric: tabular-nums; }
+  @media (max-width: 560px) {
+    .settings { grid-template-columns: 1fr 4ch; }
+    .settings label, .settings .lab, .settings .span2 { grid-column: 1 / -1; }
+  }
+  input[type=range] {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 6px; margin: 0; border-radius: 3px; cursor: pointer;
+    background: linear-gradient(to right, var(--pink) var(--p, 0%), rgba(255, 255, 255, .18) var(--p, 0%));
+  }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); border: 4px solid var(--pink); }
+  input[type=text], input[type=url], input[type=password], select {
+    font: inherit; color: var(--ink); background: rgba(255, 255, 255, .08); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 12px; min-width: 0;
+  }
+  select option { color: #120824; }
+  input::placeholder { color: rgba(255, 243, 251, .45); }
+  .vibes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .vibe {
+    text-align: left; border-radius: 14px; padding: 10px 12px; background: rgba(255, 255, 255, .08);
+    border: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px;
+  }
+  .vibe b { font-size: 13px; color: var(--ink); }
+  .vibe small { font-size: 11px; color: var(--dim); font-weight: 500; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tabs button { flex: 1 1 auto; font-size: 14px; padding: 10px 12px; }
+  .tabs button[aria-selected=true] { background: var(--pink); border-color: var(--pink); color: var(--night); }
+  .tabs button#tab-sp[aria-selected=true] { background: var(--sp); border-color: var(--sp); color: #091d10; }
+  .tabs button#tab-yt[aria-selected=true] { background: var(--yt); border-color: var(--yt); color: #fff; }
+  .tabs button#tab-wr[aria-selected=true] { background: var(--teal); border-color: var(--teal); color: var(--night); }
+  [hidden] { display: none !important; }
+  .area { margin-top: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, .04); }
+  .area:first-child { margin-top: 0; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  .row > input[type=text], .row > input[type=url], .row > input[type=password] { flex: 1 1 200px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chips button { padding: 6px 12px; font-size: 12.5px; background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .2); }
+  .chips button.on { background: var(--sun); color: var(--night); border-color: var(--sun); }
+  .countries { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 8px; max-height: 50vh; overflow-y: auto; margin-top: 10px; padding-right: 4px; }
+  .ctry {
+    display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 12px; text-align: left;
+    background: rgba(255, 255, 255, .07); border: 1px solid var(--line);
+  }
+  .ctry .fl { font-size: 20px; line-height: 1; }
+  .ctry .cn { flex: 1; min-width: 0; }
+  .ctry .cn b { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ctry .cn small { font-size: 11px; color: var(--teal); }
+  ul.list { list-style: none; margin: 10px 0 0; padding: 0; max-height: 54vh; overflow-y: auto; }
+  ul.list li { display: flex; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 12px; border-top: 1px solid rgba(255, 255, 255, .07); cursor: pointer; }
+  ul.list li:first-child { border-top: 0; }
+  ul.list li:hover, ul.list li.on { background: rgba(255, 46, 136, .24); box-shadow: inset var(--bar) 0 0 var(--pink); }
+  ul.list li .name { flex: 1; min-width: 0; }
+  ul.list li .name b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+  ul.list li .name small { display: block; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+  .art { width: 46px; height: 46px; border-radius: 9px; flex: none; background: var(--deep); overflow: hidden; display: grid; place-items: center; font-weight: 800; color: var(--sun); font-size: 13px; }
+  .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tagb { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(45, 226, 230, .18); color: var(--teal); flex: none; }
+  button.star { background: transparent; border: 0; color: var(--dim); font-size: 19px; padding: 4px 6px; }
+  button.star[aria-pressed=true] { color: var(--sun); }
+  .codebox { font: 800 26px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 4px; color: var(--sun); background: rgba(0, 0, 0, .4); padding: 10px 16px; border-radius: 12px; display: inline-block; margin: 8px 0; }
+  .msg { min-height: 20px; font-size: 13px; color: var(--sun); margin-top: 8px; }
+  .note { font-size: 12.5px; color: var(--dim); margin: 8px 0 0; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 30; max-width: min(560px, calc(100vw - 28px)); padding: 12px 18px; border-radius: 14px; background: var(--night); border: 2px solid var(--hot); color: var(--ink); font-size: 14px; box-shadow: 0 12px 30px rgba(0, 0, 0, .55); cursor: pointer; }
+  audio { width: 100%; margin-top: 10px; border-radius: 999px; }
+  details.card > summary { cursor: pointer; list-style: none; }
+  details.card > summary h2 { display: inline; margin: 0; }
+  .logview { font: 12px/1.45 ui-monospace, Consolas, monospace; max-height: 45vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: rgba(0, 0, 0, .38); border-radius: 10px; padding: 10px; margin-top: 10px; direction: ltr; }
+  .kgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; font-size: 13px; margin-top: 10px; }
+  .krow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, .05); }
+  kbd { font: 700 12px/1.4 inherit; padding: 2px 8px; border-radius: 999px; background: #dedef0; color: var(--night); white-space: nowrap; }
+  [dir=rtl] { --bar: -4px; }
+  [dir=rtl] input[type=range] { background: linear-gradient(to left, var(--pink) var(--p, 0%), rgba(255, 255, 255, .18) var(--p, 0%)); }
+</style>
+</head>
+<body>
+<div class="toast" id="toast" role="alert" hidden></div>
+<div class="wrap">
+  <header>
+    <h1>Vice Radio <span>FM</span></h1>
+    <div class="tag" data-i18n="subtitle">Spotify · YouTube Music · World Radio · GTA VI on PS5</div>
+    <div class="reqs">
+      <span class="pill ok">PS5 FW 14.42+</span>
+      <span class="pill ok">GTA VI 1.003+</span>
+      <span class="pill ok">ps5-mvfg Overlay</span>
+      <span class="pill ok">nanoDNS Ready</span>
+      <span class="pill" id="verBadge">v1.0.0</span>
+    </div>
+    <div class="demo" id="demoBanner" hidden>Live Interactive Demo Mode — World Radio browser &amp; previews work live; PS5 playback runs on your console at http://&lt;PS5-IP&gt;:9180</div>
+    <div class="topbar">
+      <select id="langSel" aria-label="Language"></select>
+    </div>
+  </header>
+
+  <!-- ON AIR & AUDIO CONTROLS -->
+  <section class="card" id="nowcard" aria-live="polite">
+    <h2 data-i18n="on_air">On Air</h2>
+    <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="now">
+      <div class="cover"><span aria-hidden="true">VR</span><img id="cover" alt=""></div>
+      <div class="nowtext">
+        <div class="title" id="nowTitle">Ready to tune in…</div>
+        <div class="sub" id="nowSub">Pick Spotify, YouTube Music, or a World Radio country below</div>
+        <div class="badges">
+          <span class="pill ok" id="codecBadge">PCM</span>
+          <span class="pill" id="sleepBadge" hidden>Sleep: --</span>
+          <span class="pill" id="offlineBadge" hidden style="color:#ff9a3c;border-color:#ff9a3c">No Internet — Check nanoDNS</span>
+        </div>
+      </div>
+    </div>
+    <div class="prog" id="prog" hidden>
+      <span id="p-at">0:00</span>
+      <div class="bar" id="p-bar" role="progressbar"><i id="p-fill"></i></div>
+      <span id="p-len">0:00</span>
+    </div>
+    <div class="transport">
+      <button data-cmd="prev" title="Previous">⏮</button>
+      <button id="pauseBtn" title="Pause / Resume">⏯</button>
+      <button data-cmd="next" title="Next">⏭</button>
+      <button id="globeBtn" class="go" title="Random World Station">🌍 Globe Hopper</button>
+    </div>
+    <div class="settings">
+      <label for="vol" data-i18n="radio_vol">Radio volume</label>
+      <input type="range" id="vol" min="0" max="100" step="5" value="70">
+      <output id="vol-v">70</output>
+
+      <label for="fvol" data-i18n="foot_vol">Volume on foot</label>
+      <input type="range" id="fvol" min="0" max="100" step="5" value="40">
+      <output id="fvol-v">40</output>
+
+      <span class="lab" data-i18n="eq_label">Equalizer (DSP)</span>
+      <span class="seg span2" id="eqGroup">
+        <input type="radio" name="eq" id="eq-flat" value="flat" checked><label for="eq-flat">Flat</label>
+        <input type="radio" name="eq" id="eq-bass" value="bass"><label for="eq-bass">Bass Boost</label>
+        <input type="radio" name="eq" id="eq-vice" value="vice"><label for="eq-vice">Vice Night</label>
+        <input type="radio" name="eq" id="eq-vocal" value="vocal"><label for="eq-vocal">Vocal</label>
+        <input type="radio" name="eq" id="eq-treble" value="treble"><label for="eq-treble">Treble+</label>
+        <input type="radio" name="eq" id="eq-vintage" value="vintage"><label for="eq-vintage">Vintage Car</label>
+      </span>
+
+      <span class="lab" data-i18n="xfade_label">Crossfade</span>
+      <span class="seg span2" id="xfadeGroup">
+        <input type="radio" name="xfade" id="xf-0" value="0" checked><label for="xf-0">Off</label>
+        <input type="radio" name="xfade" id="xf-2" value="2"><label for="xf-2">2s</label>
+        <input type="radio" name="xfade" id="xf-4" value="4"><label for="xf-4">4s</label>
+        <input type="radio" name="xfade" id="xf-6" value="6"><label for="xf-6">6s</label>
+      </span>
+
+      <span class="lab" data-i18n="sleep_label">Sleep timer</span>
+      <span class="seg span2" id="sleepGroup">
+        <input type="radio" name="sleep" id="sl-0" value="0" checked><label for="sl-0">Off</label>
+        <input type="radio" name="sleep" id="sl-15" value="15"><label for="sl-15">15m</label>
+        <input type="radio" name="sleep" id="sl-30" value="30"><label for="sl-30">30m</label>
+        <input type="radio" name="sleep" id="sl-60" value="60"><label for="sl-60">60m</label>
+      </span>
+
+      <span class="lab" data-i18n="get_out">When you get out</span>
+      <span class="seg span2">
+        <input type="radio" name="foot" id="f-pause" value="pause" checked><label for="f-pause">Pause</label>
+        <input type="radio" name="foot" id="f-play" value="play"><label for="f-play">Keep playing</label>
+      </span>
+
+      <span class="lab" data-i18n="switches">Playback</span>
+      <div class="row span2" style="margin-top:0">
+        <span class="seg"><input type="radio" name="shuffle" id="sh-on" value="on"><label for="sh-on">Shuffle On</label><input type="radio" name="shuffle" id="sh-off" value="off" checked><label for="sh-off">Off</label></span>
+        <span class="seg"><input type="radio" name="endless" id="en-on" value="on" checked><label for="en-on">Endless Auto-Mix</label><input type="radio" name="endless" id="en-off" value="off"><label for="en-off">Off</label></span>
+        <span class="seg"><input type="radio" name="notify" id="nt-on" value="on" checked><label for="nt-on">PS5 Toast On</label><input type="radio" name="notify" id="nt-off" value="off"><label for="nt-off">Off</label></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ONE-CLICK GTA VI VIBE DECKS -->
+  <section class="card">
+    <h2 data-i18n="vibe_decks">Instant Vice Vibe Decks</h2>
+    <div class="vibes">
+      <button class="vibe" data-deck="sp:night-drive"><b>🌃 Vice Night Drive</b><small>Synthwave · EQ Vice Night</small></button>
+      <button class="vibe" data-deck="sp:high-energy"><b>🔥 High-Speed Chase</b><small>DnB &amp; Trap · Bass Boost</small></button>
+      <button class="vibe" data-deck="yt:sunset"><b>🌴 Sunset Beach</b><small>Tropical House · 4s Fade</small></button>
+      <button class="vibe" data-deck="yt:rainy"><b>🌧️ Leonida Rainy Lo-Fi</b><small>Chillhop &amp; Jazz · Warm</small></button>
+      <button class="vibe" data-deck="globe"><b>🌍 World Globe Hopper</b><small>Random live country station</small></button>
+      <button class="vibe" data-deck="sp:throwback-80"><b>📼 80s Vice Classics</b><small>Retro Hits · Vintage Car EQ</small></button>
+    </div>
+  </section>
+
+  <!-- MAIN SOURCE TABS -->
+  <section class="card" id="library">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-fv" aria-controls="p-favs" aria-selected="false">★ Favorites</button>
+      <button role="tab" id="tab-sp" aria-controls="p-spotify" aria-selected="true">Spotify</button>
+      <button role="tab" id="tab-yt" aria-controls="p-ytm" aria-selected="false">YouTube Music</button>
+      <button role="tab" id="tab-wr" aria-controls="p-world" aria-selected="false">World Radio</button>
+      <button role="tab" id="tab-mu" aria-controls="p-music" aria-selected="false">Music &amp; More</button>
+      <button role="tab" id="tab-qu" aria-controls="p-queue" aria-selected="false">Queue &amp; History</button>
+    </div>
+
+    <!-- FAVORITES -->
+    <div id="p-favs" role="tabpanel" hidden>
+      <p class="note">Tracks and stations starred from Spotify, YouTube Music, World Radio, SoundCloud, or Local/Network Music (up to 500).</p>
+      <ul class="list" id="favList"></ul>
+    </div>
+
+    <!-- SPOTIFY -->
+    <div id="p-spotify" role="tabpanel">
+      <div class="area">
+        <h2>Spotify Account &amp; Playback Mode</h2>
+        <div class="row" style="margin-top:0">
+          <span class="pill sp" id="spState">Standalone Ready (Not Signed In)</span>
+          <button class="sp sm" id="spConnectBtn">Connect Spotify (OAuth PKCE)</button>
+          <button class="sm" id="spLogoutBtn" hidden>Sign Out</button>
+        </div>
+        <div class="grid2">
+          <div>
+            <label class="sub">Spotify App Client ID (for Saved Playlists &amp; Liked Songs)</label>
+            <input type="text" id="spClientId" style="width:100%;margin-top:4px" placeholder="Paste Spotify Client ID from developer.spotify.com">
+          </div>
+          <div>
+            <label class="sub">Optional LAN Spotify Bridge URL (leave blank for Standalone PS5)</label>
+            <input type="url" id="spBridge" style="width:100%;margin-top:4px" placeholder="http://192.168.1.50:8090/stream?uri={uri}">
+          </div>
+        </div>
+        <div class="row">
+          <select id="spQuality"><option value="2">Audio Quality: High (AAC 256k/128k)</option><option value="1">Standard (AAC 128k)</option><option value="0">Data Saver (AAC 48k)</option></select>
+          <label class="sub"><input type="checkbox" id="spExplicit" checked> Allow Explicit</label>
+          <label class="sub"><input type="checkbox" id="spAutoRadio" checked> Auto-Radio</label>
+          <button class="sm" id="spSaveCfg">Save Settings</button>
+        </div>
+        <p class="note">Redirect URI for your Spotify Dashboard app: <code id="spRedirectUri"></code>. Even without signing in, all 24 Genres, 12 Moods, Vibe Tuner, Search &amp; public Spotify URLs work standalone on your PS5!</p>
+      </div>
+
+      <div class="area">
+        <h2>Saved Playlists &amp; Your Spotify Library</h2>
+        <div class="row" style="margin-top:0">
+          <button class="sm" id="spRefreshPl">Refresh My Playlists</button>
+          <button class="sm" data-sp-lib="liked">♥ Liked Songs</button>
+          <button class="sm" data-sp-lib="top_short">🔥 Top Tracks (4w)</button>
+          <button class="sm" data-sp-lib="top_long">⭐ Top Tracks (All Time)</button>
+          <button class="sm" data-sp-lib="recent">🕒 Recently Played</button>
+        </div>
+        <ul class="list" id="spPlaylists"></ul>
+      </div>
+
+      <div class="area">
+        <h2>Choose Type of Music — Driving Moods &amp; Genres</h2>
+        <h3>Driving Moods &amp; Eras</h3>
+        <div class="chips" id="spMoodChips"></div>
+        <h3>Music Genres (24 Types)</h3>
+        <div class="chips" id="spGenreChips"></div>
+      </div>
+
+      <div class="area">
+        <h2>🎛️ Smart Vibe Tuner</h2>
+        <div class="grid2">
+          <select id="vibeGenre">
+            <option value="hip hop">Genre: Hip-Hop &amp; Rap</option><option value="synthwave">Synthwave / Retrowave</option>
+            <option value="electronic">Electronic / EDM</option><option value="house">House</option><option value="techno">Techno</option>
+            <option value="drum and bass">Drum &amp; Bass</option><option value="pop">Pop</option><option value="rock">Rock</option>
+            <option value="r&b">R&amp;B &amp; Soul</option><option value="lofi">Lo-Fi</option><option value="jazz">Jazz</option>
+            <option value="latin reggaeton">Latin &amp; Reggaeton</option><option value="afrobeats">Afrobeats</option><option value="metal">Metal</option>
+          </select>
+          <select id="vibeEnergy"><option value="low">Energy: Chill / Low</option><option value="medium" selected>Energy: Balanced</option><option value="high">Energy: High / Intense</option></select>
+          <select id="vibeTempo"><option value="chill">Tempo: Slow (&lt;100 BPM)</option><option value="cruise" selected>Tempo: Cruiser (100–125 BPM)</option><option value="fast">Tempo: Fast (125+ BPM)</option></select>
+          <select id="vibeDecade"><option value="all" selected>Era: Any Decade</option><option value="80s">1980s</option><option value="90s">1990s</option><option value="2000s">2000s</option><option value="2010s">2010s</option><option value="2020s">2020s</option></select>
+        </div>
+        <div class="row"><button class="sp" id="vibeGoBtn">Generate Custom Spotify Mix</button></div>
+      </div>
+
+      <div class="area">
+        <h2>Import Public Spotify Link or Search</h2>
+        <div class="row">
+          <input type="url" id="spUrl" placeholder="https://open.spotify.com/playlist/... or /album/... or /track/...">
+          <button class="sp sm" id="spUrlBtn">Load Link</button>
+        </div>
+        <div class="row">
+          <input type="text" id="spSearchQ" placeholder="Search any song, artist, or album on Spotify…">
+          <button class="sm" id="spSearchBtn">Search</button>
+        </div>
+        <ul class="list" id="spSearchRes"></ul>
+        <h3>Loaded Spotify Station Tracks (<span id="spTrackCount">0</span>)</h3>
+        <ul class="list" id="spTracks"></ul>
+        <div class="msg" id="spMsg"></div>
+      </div>
+    </div>
+
+    <!-- YOUTUBE MUSIC -->
+    <div id="p-ytm" role="tabpanel" hidden>
+      <div class="area">
+        <h2>YouTube Account (Optional TV Code Sign-In)</h2>
+        <div class="row" style="margin-top:0">
+          <span class="pill yt" id="ytState">Guest Mode (Search, Moods, Charts &amp; Public Playlists Ready)</span>
+          <button class="yt sm" id="ytSignInBtn">Sign In with TV Code</button>
+          <button class="sm" id="ytSignOutBtn" hidden>Sign Out</button>
+          <select id="ytQuality"><option value="2">High Quality (AAC 256k/128k)</option><option value="1">Standard (AAC 128k)</option><option value="0">Data Saver (AAC 48k)</option></select>
+        </div>
+        <div id="ytCodePanel" hidden style="margin-top:10px">
+          <div class="sub">Open <a id="ytVerifyLink" href="https://www.google.com/device" target="_blank" style="color:var(--teal)">https://www.google.com/device</a> on your phone or PC and enter:</div>
+          <div class="codebox" id="ytUserCode">----</div>
+          <div class="sub">Waiting for approval… (checks automatically every 5s)</div>
+        </div>
+      </div>
+
+      <div class="area">
+        <h2>My Saved YouTube Music Playlists &amp; Liked Music</h2>
+        <div class="row" style="margin-top:0">
+          <button class="sm" id="ytRefreshPl">Refresh Saved Playlists</button>
+          <button class="yt sm" id="ytLikedBtn">♥ Play Liked Music</button>
+        </div>
+        <ul class="list" id="ytPlaylists"></ul>
+      </div>
+
+      <div class="area">
+        <h2>Choose Type of Music — Moods, Genres &amp; Country Charts</h2>
+        <h3>Moods &amp; Driving Vibes</h3>
+        <div class="chips" id="ytMoodChips"></div>
+        <h3>Music Genres, Eras &amp; Podcasts</h3>
+        <div class="chips" id="ytGenreChips"></div>
+        <h3>Top Songs Charts by Country</h3>
+        <div class="row">
+          <select id="ytChartCc"></select>
+          <button class="yt sm" id="ytChartBtn">Load Country Top Chart</button>
+        </div>
+      </div>
+
+      <div class="area">
+        <h2>Search Songs &amp; Podcasts or Paste Playlist URL</h2>
+        <div class="row">
+          <input type="url" id="ytUrl" placeholder="https://music.youtube.com/playlist?list=... or youtu.be/...">
+          <button class="yt sm" id="ytUrlBtn">Load URL</button>
+        </div>
+        <div class="row">
+          <input type="text" id="ytSearchQ" placeholder="Search YouTube Music songs, artists, or podcasts…">
+          <select id="ytSearchMode"><option value="songs">Songs</option><option value="podcasts">Podcasts</option><option value="all">All</option></select>
+          <button class="sm" id="ytSearchBtn">Search</button>
+        </div>
+        <ul class="list" id="ytSearchRes"></ul>
+        <h3>Loaded YouTube Music Station Tracks (<span id="ytTrackCount">0</span>)</h3>
+        <ul class="list" id="ytTracks"></ul>
+        <div class="msg" id="ytMsg"></div>
+      </div>
+    </div>
+
+    <!-- WORLD WEB RADIO -->
+    <div id="p-world" role="tabpanel" hidden>
+      <div class="area">
+        <h2>🌍 Browse World Radio by Country</h2>
+        <div id="wrCountryPicker">
+          <div class="chips" id="wrRegionChips">
+            <button class="on" data-reg="all">All Regions</button>
+            <button data-reg="EU">Europe</button>
+            <button data-reg="NA">North America</button>
+            <button data-reg="LA">Latin America</button>
+            <button data-reg="ME">Middle East</button>
+            <button data-reg="AS">Asia</button>
+            <button data-reg="AF">Africa</button>
+            <button data-reg="OC">Oceania</button>
+          </div>
+          <div class="row">
+            <input type="text" id="wrCountryFilter" placeholder="Filter 200+ countries (e.g. Israel, United States, Japan, Brazil, UK)…">
+            <button class="go sm" id="wrGlobeBtn">🌍 Random Country Station</button>
+          </div>
+          <div class="countries" id="wrCountries"></div>
+        </div>
+
+        <div id="wrStationBrowser" hidden>
+          <div class="row" style="margin-top:0">
+            <button class="sm" id="wrBackCountries">← All Countries</button>
+            <strong id="wrCurCountry" style="font-size:16px;color:var(--sun)"></strong>
+          </div>
+          <div class="chips" id="wrTagChips"></div>
+          <div class="row">
+            <input type="text" id="wrStationQ" placeholder="Search stations inside this country…">
+            <select id="wrSort">
+              <option value="clickcount">Most Popular</option>
+              <option value="votes">Top Voted</option>
+              <option value="trend">Trending</option>
+              <option value="bitrate">Highest Bitrate</option>
+              <option value="name">A – Z</option>
+            </select>
+            <select id="wrCodec">
+              <option value="">MP3 + AAC</option>
+              <option value="MP3">MP3 Only</option>
+              <option value="AAC">AAC / AAC+ Only</option>
+            </select>
+            <button class="sm go" id="wrSearchBtn">Browse</button>
+          </div>
+          <audio id="wrPreviewAudio" controls hidden></audio>
+          <ul class="list" id="wrFound"></ul>
+          <div class="row">
+            <button class="sm" id="wrPrevPage">← Previous</button>
+            <span class="sub" id="wrPageInfo">Page 1</span>
+            <button class="sm" id="wrNextPage">Next →</button>
+          </div>
+        </div>
+        <div class="msg" id="wrMsg"></div>
+      </div>
+
+      <div class="area">
+        <h2>My Saved Radio Stations (<span id="stCount">0</span> / 128)</h2>
+        <ul class="list" id="savedStations"></ul>
+        <h3>Add Custom Stream URL (MP3 / AAC / M3U / PLS)</h3>
+        <div class="row">
+          <input type="text" id="stName" placeholder="Station name">
+          <input type="text" id="stGenre" placeholder="Genre (optional)">
+          <input type="url" id="stUrl" placeholder="https://stream.example.com/live.aac">
+          <button class="go sm" id="stAddBtn">Check &amp; Save</button>
+        </div>
+      </div>
+
+      <details class="area">
+        <summary><strong style="color:var(--teal);cursor:pointer">📻 Classic GTA Radio Stations (gtaradio.net)</strong></summary>
+        <p class="note">Add classic stations from GTA III, Vice City, San Andreas, GTA IV &amp; GTA V straight to your GTA VI radio wheel.</p>
+        <div class="row"><button class="sm" id="gtaLoadBtn">Load Classic GTA Stations</button></div>
+        <ul class="list" id="gtaList"></ul>
+      </details>
+    </div>
+
+    <!-- MUSIC, SOUNDCLOUD & NETWORK -->
+    <div id="p-music" role="tabpanel" hidden>
+      <div class="area">
+        <h2>Local PS5, USB, SMB, Web Folder, Jellyfin &amp; DLNA Music</h2>
+        <div class="row" style="margin-top:0">
+          <span class="sub" id="mSummary">0 tracks indexed</span>
+          <button class="sm" data-cmd="rescan">Rescan Library</button>
+          <button class="sm" id="netScanBtn">Scan Network Sources</button>
+        </div>
+        <input type="text" id="mFilter" style="width:100%;margin-top:10px" placeholder="Search your local &amp; network music…">
+        <ul class="list" id="musicList"></ul>
+      </div>
+
+      <div class="area">
+        <h2>Add Network Source (SMB / Web Folder / Jellyfin / DLNA)</h2>
+        <div class="row">
+          <input type="text" id="netAddr" placeholder="smb://192.168.1.50/music or http://192.168.1.50:8096">
+          <input type="text" id="netUser" placeholder="Username (optional)">
+          <input type="password" id="netPass" placeholder="Password (optional)">
+          <input type="text" id="netLabel" placeholder="Display Name">
+          <button class="go sm" id="netAddBtn">Add Source</button>
+        </div>
+        <ul class="list" id="netSources"></ul>
+      </div>
+
+      <div class="area">
+        <h2>SoundCloud Profiles &amp; Playlists</h2>
+        <div class="row">
+          <input type="url" id="scUrl" placeholder="https://soundcloud.com/artist-or-playlist">
+          <button class="sm go" id="scAddBtn">Add</button>
+          <button class="sm" id="scSyncBtn">Sync SoundCloud</button>
+        </div>
+        <ul class="list" id="scList"></ul>
+      </div>
+    </div>
+
+    <!-- QUEUE & HISTORY -->
+    <div id="p-queue" role="tabpanel" hidden>
+      <div class="area">
+        <h2>Up Next Queue</h2>
+        <div class="row" style="margin-top:0"><button class="sm" data-cmd="qclear">Clear Queue</button></div>
+        <ul class="list" id="queueList"></ul>
+      </div>
+      <div class="area">
+        <h2>Recently Played (Last 50)</h2>
+        <ul class="list" id="histList"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTROLS -->
+  <details class="card">
+    <summary><h2>DualSense Controls in GTA VI</h2></summary>
+    <div class="kgrid">
+      <div class="krow"><span>Open / Close Overlay Menu</span><kbd>L1 + R1 + →</kbd></div>
+      <div class="krow"><span>Switch Tabs (★ / Spotify / YT / World)</span><kbd>L1 / R1</kbd></div>
+      <div class="krow"><span>Next / Previous Track (Radio Wheel)</span><kbd>R2 / L2</kbd></div>
+      <div class="krow"><span>Switch Source (Radio Wheel)</span><kbd>R3</kbd></div>
+      <div class="krow"><span>Volume Down / Up (Radio Wheel)</span><kbd>□ / ○</kbd></div>
+      <div class="krow"><span>Global Skip / Pause Anywhere</span><kbd>R3 + ← / → / ↓</kbd></div>
+      <div class="krow"><span>Favorite Track or Station</span><kbd>△</kbd></div>
+      <div class="krow"><span>Seek -10s / +10s (In Menu)</span><kbd>L2 / R2</kbd></div>
+      <div class="krow"><span>In-Game Settings &amp; EQ</span><kbd>OPTIONS</kbd></div>
+      <div class="krow"><span>Show PS5 IP &amp; QR Code</span><kbd>Touchpad</kbd></div>
+    </div>
+  </details>
+
+  <!-- LOGS -->
+  <details class="card" id="logsCard">
+    <summary><h2>Diagnostics &amp; Masked Logs</h2></summary>
+    <div class="row">
+      <select id="logSel"></select>
+      <button class="sm" id="logRefresh">Refresh</button>
+      <button class="sm" id="logCopy">Copy Log</button>
+      <button class="sm" id="logDl">Download</button>
+    </div>
+    <pre class="logview" id="logView">Open this section to load logs from your PS5…</pre>
+  </details>
+</div>
+
+<script>
+(() => {
+  const HDR = { "X-Vice-Radio": "1" };
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  let DEMO = false, STATE = null, COUNTRIES = [], CUR_CC = "", CUR_COUNTRY_NAME = "", WR_OFF = 0, WR_TAG = "";
+  let YT_POLL = null;
+
+  const I18N = {
+    en: { dir:"ltr", name:"English", subtitle:"Spotify · YouTube Music · World Radio · GTA VI on PS5", on_air:"On Air", vibe_decks:"Instant Vice Vibe Decks", radio_vol:"Radio volume", foot_vol:"Volume on foot", eq_label:"Equalizer (DSP)", xfade_label:"Crossfade", sleep_label:"Sleep timer", get_out:"When you get out", switches:"Playback" },
+    he: { dir:"rtl", name:"עברית", subtitle:"ספוטיפיי · יוטיוב מיוזיק · רדיו עולמי · GTA VI ל-PS5", on_air:"בשידור חי", vibe_decks:"ערכות אווירה מהירות", radio_vol:"עוצמת רדיו", foot_vol:"עוצמה ברגל", eq_label:"אקולייזר (DSP)", xfade_label:"מעבר חלק", sleep_label:"טיימר שינה", get_out:"ביציאה מרכב", switches:"השמעה" },
+    de: { dir:"ltr", name:"Deutsch", subtitle:"Spotify · YouTube Music · Weltradio · GTA VI auf PS5", on_air:"Auf Sendung", vibe_decks:"Schnelle Vice-Vibes", radio_vol:"Radio-Lautstärke", foot_vol:"Lautstärke zu Fuß", eq_label:"Equalizer (DSP)", xfade_label:"Überblenden", sleep_label:"Sleep-Timer", get_out:"Beim Aussteigen", switches:"Wiedergabe" },
+    es: { dir:"ltr", name:"Español", subtitle:"Spotify · YouTube Music · Radio Mundial · GTA VI en PS5", on_air:"En el aire", vibe_decks:"Vibes instantáneos", radio_vol:"Volumen radio", foot_vol:"Volumen a pie", eq_label:"Ecualizador", xfade_label:"Fundido", sleep_label:"Temporizador", get_out:"Al bajar", switches:"Reproducción" },
+    fr: { dir:"ltr", name:"Français", subtitle:"Spotify · YouTube Music · Radio Mondiale · GTA VI sur PS5", on_air:"À l'antenne", vibe_decks:"Ambiances Vice", radio_vol:"Volume radio", foot_vol:"Volume à pied", eq_label:"Égaliseur", xfade_label:"Fondu", sleep_label:"Minuterie", get_out:"En sortant", switches:"Lecture" },
+    pt: { dir:"ltr", name:"Português", subtitle:"Spotify · YouTube Music · Rádio Mundial · GTA VI no PS5", on_air:"No ar", vibe_decks:"Vibes instantâneos", radio_vol:"Volume do rádio", foot_vol:"Volume a pé", eq_label:"Equalizador", xfade_label:"Crossfade", sleep_label:"Temporizador", get_out:"Ao sair", switches:"Reprodução" },
+    ru: { dir:"ltr", name:"Русский", subtitle:"Spotify · YouTube Music · Мировое радио · GTA VI на PS5", on_air:"В эфире", vibe_decks:"Быстрые вайбы Vice", radio_vol:"Громкость радио", foot_vol:"Громкость пешком", eq_label:"Эквалайзер", xfade_label:"Кроссфейд", sleep_label:"Таймер сна", get_out:"При выходе", switches:"Воспроизведение" },
+    ar: { dir:"rtl", name:"العربية", subtitle:"سبوتيفاي · يوتيوب ميوزك · راديو العالم · GTA VI على PS5", on_air:"على الهواء", vibe_decks:"أجواء سريعة", radio_vol:"صوت الراديو", foot_vol:"الصوت مشياً", eq_label:"معادل الصوت", xfade_label:"تلاشي", sleep_label:"مؤقت النوم", get_out:"عند النزول", switches:"التشغيل" },
+    ja: { dir:"ltr", name:"日本語", subtitle:"Spotify · YouTube Music · 世界のラジオ · PS5 GTA VI", on_air:"オンエア", vibe_decks:"インスタント・バイブ", radio_vol:"ラジオ音量", foot_vol:"徒歩時の音量", eq_label:"イコライザー", xfade_label:"クロスフェード", sleep_label:"スリープタイマー", get_out:"降車時", switches:"再生設定" }
+  };
+
+  const REGION_MAP = {
+    EU: new Set(["GB","DE","FR","ES","IT","NL","PL","UA","SE","NO","CH","AT","BE","PT","IE","GR","CZ","RO","HU","FI","DK","HR","BG","RS","SK","SI","LT","LV","EE","IS","LU","MT","CY"]),
+    NA: new Set(["US","CA","MX","JM","PR","DO","CU","CR","PA","GT"]),
+    LA: new Set(["BR","AR","CO","CL","PE","VE","EC","UY","PY","BO"]),
+    ME: new Set(["IL","TR","AE","SA","EG","JO","LB","QA","KW","OM","BH","IQ","MA","TN","DZ"]),
+    AS: new Set(["JP","KR","IN","SG","TH","PH","ID","VN","MY","TW","HK","PK","BD","KZ","LK"]),
+    AF: new Set(["ZA","NG","KE","GH","ET","TZ","UG","SN","CI","CM"]),
+    OC: new Set(["AU","NZ","FJ","PG"])
+  };
+
+  const WR_TAGS = ["", "pop", "rock", "electronic", "hip hop", "news", "jazz", "chillout", "80s", "90s", "classical", "techno", "house", "dance", "talk", "hits", "indie", "metal", "latin", "sports"];
+
+  const SP_CATALOG_FALLBACK = [
+    {id:"night-drive",label:"Night Drive (Vice City)",group:"mood"},{id:"high-energy",label:"High Energy / Chase",group:"mood"},
+    {id:"chill-cruise",label:"Chill & Cruise",group:"mood"},{id:"sunset-beach",label:"Sunset Beach",group:"mood"},
+    {id:"rainy-night",label:"Rainy Neon Night",group:"mood"},{id:"road-trip",label:"Highway Road Trip",group:"mood"},
+    {id:"party-club",label:"Party & Club",group:"mood"},{id:"workout",label:"Workout & Beast Mode",group:"mood"},
+    {id:"focus",label:"Deep Focus",group:"mood"},{id:"throwback-80",label:"80s Vice Classics",group:"era"},
+    {id:"throwback-90",label:"90s Golden Era",group:"era"},{id:"throwback-00",label:"2000s Club & R&B",group:"era"},
+    {id:"hip-hop",label:"Hip-Hop & Rap",group:"genre"},{id:"pop",label:"Pop",group:"genre"},{id:"rock",label:"Rock",group:"genre"},
+    {id:"classic-rock",label:"Classic Rock",group:"genre"},{id:"electronic",label:"Electronic / EDM",group:"genre"},
+    {id:"house",label:"House",group:"genre"},{id:"techno",label:"Techno",group:"genre"},{id:"drum-and-bass",label:"Drum & Bass",group:"genre"},
+    {id:"lofi",label:"Lo-Fi & Chillhop",group:"genre"},{id:"jazz",label:"Jazz",group:"genre"},{id:"classical",label:"Classical",group:"genre"},
+    {id:"r-n-b",label:"R&B & Soul",group:"genre"},{id:"metal",label:"Metal",group:"genre"},{id:"indie",label:"Indie & Alternative",group:"genre"},
+    {id:"latin",label:"Latin & Reggaeton",group:"genre"},{id:"afrobeats",label:"Afrobeats",group:"genre"},
+    {id:"synthwave",label:"Synthwave / Retrowave",group:"genre"},{id:"funk",label:"Funk & Disco",group:"genre"},
+    {id:"punk",label:"Punk",group:"genre"},{id:"k-pop",label:"K-Pop",group:"genre"},{id:"country",label:"Country",group:"genre"},
+    {id:"blues",label:"Blues",group:"genre"},{id:"reggae",label:"Reggae & Dub",group:"genre"},{id:"soundtrack",label:"Soundtrack & Gaming",group:"genre"}
+  ];
+
+  const YT_CATALOG_FALLBACK = {
+    moods: [
+      {id:"vice_night",label:"Vice Night Drive",group:"mood"},{id:"chill",label:"Chill & Lo-Fi",group:"mood"},
+      {id:"workout",label:"Workout & Hype",group:"mood"},{id:"focus",label:"Deep Focus",group:"mood"},
+      {id:"party",label:"Party & Club",group:"mood"},{id:"commute",label:"Cruise & Road Trip",group:"mood"},
+      {id:"feel_good",label:"Feel Good Vibes",group:"mood"},{id:"gaming",label:"Gaming & Phonk",group:"mood"},
+      {id:"rainy",label:"Rainy Night",group:"mood"},{id:"sunset",label:"Sunset Beach",group:"mood"},
+      {id:"hiphop",label:"Hip-Hop & Rap",group:"genre"},{id:"pop",label:"Pop Hits",group:"genre"},
+      {id:"electronic",label:"Electronic & EDM",group:"genre"},{id:"house",label:"House & Deep House",group:"genre"},
+      {id:"techno",label:"Techno",group:"genre"},{id:"dnb",label:"Drum & Bass",group:"genre"},
+      {id:"rock",label:"Rock",group:"genre"},{id:"metal",label:"Metal",group:"genre"},
+      {id:"rnb",label:"R&B & Soul",group:"genre"},{id:"jazz",label:"Jazz",group:"genre"},
+      {id:"classical",label:"Classical",group:"genre"},{id:"latin",label:"Latin & Reggaeton",group:"genre"},
+      {id:"afrobeats",label:"Afrobeats",group:"genre"},{id:"kpop",label:"K-Pop",group:"genre"},
+      {id:"80s",label:"80s Classics",group:"era"},{id:"90s",label:"90s Classics",group:"era"},
+      {id:"2000s",label:"2000s Throwbacks",group:"era"},{id:"podcasts",label:"Podcasts",group:"podcast"}
+    ],
+    charts: [
+      {cc:"ZZ",name:"Global"},{cc:"US",name:"United States"},{cc:"GB",name:"United Kingdom"},{cc:"IL",name:"Israel"},
+      {cc:"DE",name:"Germany"},{cc:"FR",name:"France"},{cc:"ES",name:"Spain"},{cc:"IT",name:"Italy"},
+      {cc:"BR",name:"Brazil"},{cc:"JP",name:"Japan"},{cc:"KR",name:"South Korea"},{cc:"CA",name:"Canada"},{cc:"AU",name:"Australia"}
+    ]
+  };
+
+  function ccFlag(cc) {
+    if (!cc || cc.length !== 2) return "🌐";
+    const u = cc.toUpperCase();
+    return String.fromCodePoint(0x1F1E6 + u.charCodeAt(0) - 65, 0x1F1E6 + u.charCodeAt(1) - 65);
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 4500);
+  }
+  $("toast").onclick = () => { $("toast").hidden = true; };
+
+  function fmtTime(s) {
+    s = Math.max(0, Math.floor(s || 0));
+    const m = Math.floor(s / 60), sec = s % 60;
+    return `${m}:${sec < 10 ? "0" : ""}${sec}`;
+  }
+
+  async function apiGet(path) {
+    const r = await fetch(path, { cache: "no-store" });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  }
+  async function apiPost(path, body = "") {
+    if (DEMO) { showToast("Demo mode: command simulated (" + path + ")"); return { ok: true, demo: true }; }
+    const r = await fetch(path, { method: "POST", headers: HDR, body });
+    const txt = await r.text();
+    let j = {};
+    try { j = JSON.parse(txt); } catch { j = { error: txt }; }
+    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    return j;
+  }
+  async function sendCmd(cmd) {
+    try { await apiPost("/api/cmd", cmd); setTimeout(pollState, 300); } catch (e) { showToast(e.message); }
+  }
+
+  /* Language selector */
+  function initLang() {
+    const sel = $("langSel");
+    for (const [code, obj] of Object.entries(I18N)) {
+      const o = document.createElement("option");
+      o.value = code; o.textContent = obj.name;
+      sel.appendChild(o);
+    }
+    const saved = localStorage.getItem("vrfm_lang") || (navigator.language || "en").slice(0, 2);
+    sel.value = I18N[saved] ? saved : "en";
+    const apply = () => {
+      const L = I18N[sel.value] || I18N.en;
+      document.documentElement.lang = sel.value;
+      document.documentElement.dir = L.dir;
+      localStorage.setItem("vrfm_lang", sel.value);
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const k = el.getAttribute("data-i18n");
+        if (L[k]) el.textContent = L[k];
+      });
+    };
+    sel.onchange = apply;
+    apply();
+  }
+
+  /* Tabs */
+  document.querySelectorAll(".tabs button").forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b === btn ? "true" : "false"));
+      document.querySelectorAll("[role=tabpanel]").forEach(p => { p.hidden = p.id !== btn.getAttribute("aria-controls"); });
+      if (btn.id === "tab-wr" && !COUNTRIES.length) loadCountries();
+      if (btn.id === "tab-fv") loadFavs();
+      if (btn.id === "tab-mu") loadMusic();
+      if (btn.id === "tab-qu") loadQueueHistory();
+    };
+  });
+
+  /* Transport & Audio Settings */
+  document.querySelectorAll("[data-cmd]").forEach(b => { b.onclick = () => sendCmd(b.dataset.cmd); });
+  $("pauseBtn").onclick = () => sendCmd(STATE && STATE.paused ? "resume" : "pause");
+  $("globeBtn").onclick = $("wrGlobeBtn").onclick = () => { sendCmd("globe"); showToast("🌍 Hopping to a random station on Earth…"); };
+  const bindRange = (id, outId, cmd) => {
+    const el = $(id), out = $(outId);
+    const upd = () => { el.style.setProperty("--p", el.value + "%"); out.textContent = el.value; };
+    el.oninput = upd;
+    el.onchange = () => { upd(); sendCmd(cmd + " " + el.value); };
+    upd();
+  };
+  bindRange("vol", "vol-v", "vol");
+  bindRange("fvol", "fvol-v", "fvol");
+  document.querySelectorAll("input[name=eq]").forEach(r => { r.onchange = () => sendCmd("eq " + r.value); });
+  document.querySelectorAll("input[name=xfade]").forEach(r => { r.onchange = () => sendCmd("xfade " + r.value); });
+  document.querySelectorAll("input[name=sleep]").forEach(r => { r.onchange = () => sendCmd("sleep " + r.value); });
+  document.querySelectorAll("input[name=foot]").forEach(r => { r.onchange = () => sendCmd("foot " + r.value); });
+  document.querySelectorAll("input[name=shuffle]").forEach(r => { r.onchange = () => sendCmd("shuffle " + r.value); });
+  document.querySelectorAll("input[name=endless]").forEach(r => { r.onchange = () => sendCmd("endless " + r.value); });
+  document.querySelectorAll("input[name=notify]").forEach(r => { r.onchange = () => sendCmd("notify " + r.value); });
+
+  $("p-bar").onclick = ev => {
+    if (!STATE || !STATE.dur) return;
+    const r = $("p-bar").getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+    sendCmd("seek =" + Math.round(frac * STATE.dur));
+  };
+
+  /* Instant Vibe Decks */
+  document.querySelectorAll("[data-deck]").forEach(b => {
+    b.onclick = async () => {
+      const d = b.dataset.deck;
+      if (d === "globe") { sendCmd("globe"); showToast("🌍 Globe Hopper activated!"); return; }
+      const [src, id] = d.split(":");
+      try {
+        if (src === "sp") {
+          if (id === "night-drive") await sendCmd("eq vice");
+          if (id === "high-energy") await sendCmd("eq bass");
+          if (id === "throwback-80") await sendCmd("eq vintage");
+          const r = await apiPost("/api/spotify/load_mood", id);
+          showToast(`Spotify deck loaded (${r.tracks || 30} tracks) — tuning in!`);
+          await sendCmd("goto 0 0");
+          loadSpotifyTracks();
+        } else {
+          if (id === "sunset") await sendCmd("xfade 4");
+          const r = await apiPost("/api/ytm/load_mood", id + "\nUS");
+          showToast(`YouTube Music deck loaded (${r.tracks || 30} tracks) — tuning in!`);
+          await sendCmd("goto 1 0");
+          loadYtmTracks();
+        }
+      } catch (e) { showToast(e.message); }
+    };
+  });
+
+  /* ---- SPOTIFY ---- */
+  function renderSpotifyCatalog(items) {
+    const mc = $("spMoodChips"), gc = $("spGenreChips");
+    mc.innerHTML = ""; gc.innerHTML = "";
+    items.forEach(it => {
+      const b = document.createElement("button");
+      b.textContent = it.label;
+      b.onclick = async () => {
+        $("spMsg").textContent = "Loading " + it.label + "…";
+        try {
+          const r = await apiPost("/api/spotify/load_mood", it.id);
+          $("spMsg").textContent = `Loaded ${r.tracks || 25} tracks from ${it.label}!`;
+          sendCmd("goto 0 0");
+          loadSpotifyTracks();
+        } catch (e) { $("spMsg").textContent = e.message; }
+      };
+      (it.group === "genre" ? gc : mc).appendChild(b);
+    });
+  }
+
+  async function sha256B64Url(str) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+    return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  $("spRedirectUri").textContent = location.origin + "/";
+  $("spConnectBtn").onclick = async () => {
+    const cid = $("spClientId").value.trim();
+    if (!cid) { showToast("Enter your Spotify App Client ID first (from developer.spotify.com)"); return; }
+    if (!crypto.subtle) { showToast("PKCE requires a browser supporting WebCrypto; use http://localhost or copy Client ID"); return; }
+    await apiPost("/api/spotify/config", `${cid}\n${$("spBridge").value.trim()}\n${$("spQuality").value}\n${$("spExplicit").checked?1:0}\n${$("spAutoRadio").checked?1:0}`);
+    const arr = new Uint8Array(32); crypto.getRandomValues(arr);
+    const verifier = btoa(String.fromCharCode(...arr)).replace(/[^a-zA-Z0-9]/g, "").slice(0, 48);
+    localStorage.setItem("sp_pkce_verifier", verifier);
+    localStorage.setItem("sp_pkce_cid", cid);
+    const challenge = await sha256B64Url(verifier);
+    const scopes = "playlist-read-private playlist-read-collaborative user-library-read user-top-read user-read-recently-played";
+    const u = "https://accounts.spotify.com/authorize?response_type=code&client_id=" + encodeURIComponent(cid) +
+              "&scope=" + encodeURIComponent(scopes) +
+              "&redirect_uri=" + encodeURIComponent(location.origin + "/") +
+              "&code_challenge_method=S256&code_challenge=" + encodeURIComponent(challenge);
+    location.href = u;
+  };
+
+  async function finishSpotifyPkce() {
+    const q = new URLSearchParams(location.search);
+    const code = q.get("code");
+    const ver = localStorage.getItem("sp_pkce_verifier");
+    const cid = localStorage.getItem("sp_pkce_cid");
+    if (!code || !ver || !cid) return;
+    history.replaceState({}, "", "/");
+    try {
+      const r = await apiPost("/api/spotify/exchange", `${code}\n${ver}\n${location.origin + "/"}\n${cid}`);
+      showToast("Connected to Spotify" + (r.user ? " as " + r.user : "") + "!");
+      loadSpotifyStatus();
+      loadSpotifyPlaylists();
+    } catch (e) { showToast(e.message); }
+  }
+
+  $("spSaveCfg").onclick = async () => {
+    try {
+      await apiPost("/api/spotify/config", `${$("spClientId").value.trim()}\n${$("spBridge").value.trim()}\n${$("spQuality").value}\n${$("spExplicit").checked?1:0}\n${$("spAutoRadio").checked?1:0}`);
+      showToast("Spotify settings saved");
+    } catch (e) { showToast(e.message); }
+  };
+  $("spLogoutBtn").onclick = async () => { await apiPost("/api/spotify/logout"); loadSpotifyStatus(); };
+  $("spRefreshPl").onclick = () => loadSpotifyPlaylists();
+  document.querySelectorAll("[data-sp-lib]").forEach(b => {
+    b.onclick = async () => {
+      const k = b.dataset.spLib;
+      const op = k === "liked" ? "load_liked" : k === "recent" ? "load_recent" : "load_top";
+      try {
+        const r = await apiPost("/api/spotify/" + op, k);
+        showToast(`Loaded ${r.tracks || 0} tracks!`);
+        sendCmd("goto 0 0");
+        loadSpotifyTracks();
+      } catch (e) { showToast(e.message); }
+    };
+  });
+  $("vibeGoBtn").onclick = async () => {
+    const body = `${$("vibeGenre").value}\n${$("vibeEnergy").value}\n${$("vibeTempo").value}\n${$("vibeDecade").value}`;
+    try {
+      const r = await apiPost("/api/spotify/load_vibe", body);
+      $("spMsg").textContent = `Custom Vibe Mix ready (${r.tracks || 30} tracks)!`;
+      sendCmd("goto 0 0");
+      loadSpotifyTracks();
+    } catch (e) { $("spMsg").textContent = e.message; }
+  };
+  $("spUrlBtn").onclick = async () => {
+    const u = $("spUrl").value.trim();
+    if (!u) return;
+    try {
+      const r = await apiPost("/api/spotify/load_url", u);
+      $("spMsg").textContent = `Imported ${r.tracks || 0} tracks from Spotify URL!`;
+      sendCmd("goto 0 0");
+      loadSpotifyTracks();
+    } catch (e) { $("spMsg").textContent = e.message; }
+  };
+  $("spSearchBtn").onclick = async () => {
+    const q = $("spSearchQ").value.trim();
+    if (!q) return;
+    try {
+      const rows = await apiPost("/api/spotify/search", q);
+      const ul = $("spSearchRes"); ul.innerHTML = "";
+      (Array.isArray(rows) ? rows : []).forEach(r => {
+        const li = document.createElement("li");
+        const uri = r.id && r.id.length === 11 ? `ytm://${r.id}` : `spotify:track:${r.id}|${r.artist||""}|${r.title||""}|${(r.dur||0)*1000}`;
+        const nm = `${r.artist ? r.artist + " - " : ""}${r.title}`;
+        li.innerHTML = `<div class="name"><b>${esc(r.title)}</b><small>${esc(r.artist || "Spotify")}</small></div>
+                        <button class="sm sp">▶ Play</button><button class="sm">+ Queue</button>`;
+        li.querySelectorAll("button")[0].onclick = e => { e.stopPropagation(); sendCmd("playurl " + nm + "=" + uri); };
+        li.querySelectorAll("button")[1].onclick = e => { e.stopPropagation(); sendCmd("qadd " + nm + "=" + uri); showToast("Added to Up Next Queue"); };
+        ul.appendChild(li);
+      });
+    } catch (e) { $("spMsg").textContent = e.message; }
+  };
+
+  async function loadSpotifyStatus() {
+    if (DEMO) return;
+    try {
+      const s = await apiPost("/api/spotify/status");
+      $("spState").textContent = s.connected ? ("Connected" + (s.user ? ": " + s.user : "")) : "Standalone Ready (Not Signed In)";
+      $("spLogoutBtn").hidden = !s.connected;
+      if (s.client_id) $("spClientId").value = s.client_id;
+      if (s.bridge) $("spBridge").value = s.bridge;
+      $("spQuality").value = String(s.quality ?? 2);
+      $("spExplicit").checked = s.explicit !== false;
+      $("spAutoRadio").checked = s.auto_radio !== false;
+    } catch {}
+  }
+  async function loadSpotifyPlaylists() {
+    const ul = $("spPlaylists"); ul.innerHTML = "";
+    const rows = DEMO ? [
+      {id:"demo1",kind:"playlist",name:"Vice City Sunset Synthwave",sub:"Saved Playlist · 42 tracks"},
+      {id:"demo2",kind:"playlist",name:"Leonida Highway Hip-Hop",sub:"Saved Playlist · 68 tracks"},
+      {id:"demo3",kind:"playlist",name:"Late Night Ocean Drive",sub:"Saved Playlist · 35 tracks"}
+    ] : await apiPost("/api/spotify/playlists").catch(() => []);
+    (Array.isArray(rows) ? rows : []).forEach(p => {
+      const li = document.createElement("li");
+      li.innerHTML = `<div class="art">SP</div><div class="name"><b>${esc(p.name)}</b><small>${esc(p.sub || "")}</small></div><button class="sm sp">Load &amp; Play</button>`;
+      li.querySelector("button").onclick = async e => {
+        e.stopPropagation();
+        const op = p.kind === "liked" ? "load_liked" : p.kind === "recent" ? "load_recent" : p.kind === "top" ? "load_top" : "load_playlist";
+        try {
+          const r = await apiPost("/api/spotify/" + op, p.id + "\n" + p.name);
+          showToast(`Playing ${p.name} (${r.tracks || 0} tracks)`);
+          sendCmd("goto 0 0");
+          loadSpotifyTracks();
+        } catch (err) { showToast(err.message); }
+      };
+      ul.appendChild(li);
+    });
+  }
+  async function loadSpotifyTracks() {
+    const rows = DEMO ? ["Kavinsky - Nightcall", "The Midnight - Sunset", "M83 - Midnight City", "Gunship - Tech Noir"] : await apiGet("/api/spotify/tracks").catch(() => []);
+    $("spTrackCount").textContent = rows.length;
+    const ul = $("spTracks"); ul.innerHTML = "";
+    rows.forEach((nm, i) => {
+      const li = document.createElement("li");
+      if (STATE && STATE.folder === 0 && STATE.pos === i) li.classList.add("on");
+      li.innerHTML = `<div class="art"><img src="/cover?sp=${i}" onerror="this.remove()" alt="">SP</div><div class="name"><b>${esc(nm)}</b><small>Spotify</small></div><button class="star" title="Favorite">★</button>`;
+      li.onclick = () => sendCmd("goto 0 " + i);
+      li.querySelector(".star").onclick = e => { e.stopPropagation(); sendCmd("fav 0 " + i); showToast("Toggled favorite"); };
+      ul.appendChild(li);
+    });
+  }
+
+  /* ---- YOUTUBE MUSIC ---- */
+  function renderYtmCatalog(cat) {
+    const mc = $("ytMoodChips"), gc = $("ytGenreChips"), sel = $("ytChartCc");
+    mc.innerHTML = ""; gc.innerHTML = ""; sel.innerHTML = "";
+    (cat.moods || []).forEach(m => {
+      const b = document.createElement("button");
+      b.textContent = m.label;
+      b.onclick = async () => {
+        $("ytMsg").textContent = "Loading " + m.label + "…";
+        try {
+          const r = await apiPost("/api/ytm/load_mood", m.id + "\nUS");
+          $("ytMsg").textContent = `Loaded ${r.tracks || 30} tracks from ${m.label}!`;
+          sendCmd("goto 1 0");
+          loadYtmTracks();
+        } catch (e) { $("ytMsg").textContent = e.message; }
+      };
+      (m.group === "mood" ? mc : gc).appendChild(b);
+    });
+    (cat.charts || []).forEach(c => {
+      const o = document.createElement("option");
+      o.value = c.cc; o.textContent = `${ccFlag(c.cc === "ZZ" ? "" : c.cc)} ${c.name} Top Chart`;
+      sel.appendChild(o);
+    });
+  }
+
+  $("ytSignInBtn").onclick = async () => {
+    try {
+      const r = await apiPost("/api/ytm/auth_start");
+      $("ytUserCode").textContent = r.user_code || "DEMO-CODE";
+      $("ytVerifyLink").href = r.verification_url || "https://www.google.com/device";
+      $("ytCodePanel").hidden = false;
+      clearInterval(YT_POLL);
+      if (!DEMO) YT_POLL = setInterval(async () => {
+        try {
+          const p = await apiPost("/api/ytm/auth_poll");
+          if (p.signed_in) {
+            clearInterval(YT_POLL);
+            $("ytCodePanel").hidden = true;
+            showToast("Signed in to YouTube Music!");
+            loadYtmStatus(); loadYtmPlaylists();
+          }
+        } catch {}
+      }, 5000);
+    } catch (e) { showToast(e.message); }
+  };
+  $("ytSignOutBtn").onclick = async () => { await apiPost("/api/ytm/auth_logout"); loadYtmStatus(); };
+  $("ytQuality").onchange = () => apiPost("/api/ytm/prefs", `${$("ytQuality").value}\n${$("en-on").checked?1:0}`).catch(()=>{});
+  $("ytRefreshPl").onclick = () => loadYtmPlaylists();
+  $("ytLikedBtn").onclick = async () => {
+    try {
+      const r = await apiPost("/api/ytm/load_playlist", "LM\nLiked Music");
+      showToast(`Loaded ${r.tracks || 0} liked tracks!`);
+      sendCmd("goto 1 0"); loadYtmTracks();
+    } catch (e) { showToast(e.message); }
+  };
+  $("ytChartBtn").onclick = async () => {
+    const cc = $("ytChartCc").value, name = $("ytChartCc").selectedOptions[0].textContent;
+    try {
+      const r = await apiPost("/api/ytm/load_mood", `chart:${name}\n${cc === "ZZ" ? "US" : cc}`);
+      $("ytMsg").textContent = `Loaded ${r.tracks || 30} chart tracks!`;
+      sendCmd("goto 1 0"); loadYtmTracks();
+    } catch (e) { $("ytMsg").textContent = e.message; }
+  };
+  $("ytUrlBtn").onclick = async () => {
+    const u = $("ytUrl").value.trim(); if (!u) return;
+    try {
+      const r = await apiPost("/api/ytm/load_url", u + "\nYouTube Music URL");
+      $("ytMsg").textContent = `Loaded ${r.tracks || 0} tracks!`;
+      sendCmd("goto 1 0"); loadYtmTracks();
+    } catch (e) { $("ytMsg").textContent = e.message; }
+  };
+  $("ytSearchBtn").onclick = async () => {
+    const q = $("ytSearchQ").value.trim(); if (!q) return;
+    try {
+      const rows = await apiPost("/api/ytm/search", `${q}\n${$("ytSearchMode").value}`);
+      const ul = $("ytSearchRes"); ul.innerHTML = "";
+      (Array.isArray(rows) ? rows : []).forEach(r => {
+        const li = document.createElement("li");
+        const nm = `${r.artist ? r.artist + " - " : ""}${r.title}`;
+        li.innerHTML = `<div class="art"><img src="${esc(r.thumb)}" onerror="this.remove()" alt="">YT</div>
+                        <div class="name"><b>${esc(r.title)}</b><small>${esc(r.artist || "")} ${r.dur ? "· " + fmtTime(r.dur) : ""}</small></div>
+                        <button class="sm yt">▶ Play</button><button class="sm">+ Queue</button>`;
+        li.querySelectorAll("button")[0].onclick = e => { e.stopPropagation(); sendCmd("playurl " + nm + "=ytm://" + r.id); };
+        li.querySelectorAll("button")[1].onclick = e => { e.stopPropagation(); sendCmd("qadd " + nm + "=ytm://" + r.id); showToast("Queued on PS5"); };
+        ul.appendChild(li);
+      });
+    } catch (e) { $("ytMsg").textContent = e.message; }
+  };
+
+  async function loadYtmStatus() {
+    if (DEMO) return;
+    try {
+      const s = await apiPost("/api/ytm/status");
+      $("ytState").textContent = s.signed_in ? "Signed In (Private Playlists & Liked Music Unlocked)" : "Guest Mode (Search, Moods, Charts & Public Playlists Ready)";
+      $("ytSignOutBtn").hidden = !s.signed_in;
+      $("ytQuality").value = String(s.quality ?? 2);
+    } catch {}
+  }
+  async function loadYtmPlaylists() {
+    const ul = $("ytPlaylists"); ul.innerHTML = "";
+    const rows = DEMO ? [
+      {id:"LM",title:"Liked Music",sub:"Your YouTube Music Likes"},
+      {id:"PLdemo1",title:"Midnight Phonk & Drift",sub:"Saved Playlist"},
+      {id:"PLdemo2",title:"Miami Beach Chillout",sub:"Saved Playlist"}
+    ] : await apiPost("/api/ytm/playlists").catch(() => []);
+    (Array.isArray(rows) ? rows : []).forEach(p => {
+      const li = document.createElement("li");
+      li.innerHTML = `<div class="art">YT</div><div class="name"><b>${esc(p.title)}</b><small>${esc(p.sub || "")}</small></div><button class="sm yt">Load &amp; Play</button>`;
+      li.querySelector("button").onclick = async e => {
+        e.stopPropagation();
+        try {
+          const r = await apiPost("/api/ytm/load_playlist", p.id + "\n" + p.title);
+          showToast(`Playing ${p.title} (${r.tracks || 0} tracks)`);
+          sendCmd("goto 1 0"); loadYtmTracks();
+        } catch (err) { showToast(err.message); }
+      };
+      ul.appendChild(li);
+    });
+  }
+  async function loadYtmTracks() {
+    const rows = DEMO ? ["Daft Punk - Nightvision", "Tame Impala - Let It Happen", "Fred again.. - Delilah"] : await apiGet("/api/ytm/tracks").catch(() => []);
+    $("ytTrackCount").textContent = rows.length;
+    const ul = $("ytTracks"); ul.innerHTML = "";
+    rows.forEach((nm, i) => {
+      const li = document.createElement("li");
+      if (STATE && STATE.folder === 1 && STATE.pos === i) li.classList.add("on");
+      li.innerHTML = `<div class="art"><img src="/cover?yt=${i}" onerror="this.remove()" alt="">YT</div><div class="name"><b>${esc(nm)}</b><small>YouTube Music</small></div><button class="star">★</button>`;
+      li.onclick = () => sendCmd("goto 1 " + i);
+      li.querySelector(".star").onclick = e => { e.stopPropagation(); sendCmd("fav 1 " + i); showToast("Toggled favorite"); };
+      ul.appendChild(li);
+    });
+  }
+
+  /* ---- WORLD RADIO COUNTRY BROWSER ---- */
+  let CUR_REG = "all";
+  async function loadCountries() {
+    try {
+      if (DEMO) {
+        const raw = await apiGet("https://de1.api.radio-browser.info/json/countries?order=stationcount&reverse=true&hidebroken=true");
+        const map = new Map();
+        raw.forEach(c => {
+          const code = (c.iso_3166_1 || "").toUpperCase();
+          if (code.length === 2 && c.stationcount > 0) map.set(code, { code, name: c.name, count: (map.get(code)?.count || 0) + c.stationcount });
+        });
+        COUNTRIES = [...map.values()].sort((a, b) => b.count - a.count);
+      } else {
+        COUNTRIES = await apiGet("/api/radio/countries");
+      }
+    } catch {
+      COUNTRIES = [
+        {code:"US",name:"United States",count:6500},{code:"DE",name:"Germany",count:4800},{code:"GB",name:"United Kingdom",count:2600},
+        {code:"FR",name:"France",count:2400},{code:"IL",name:"Israel",count:260},{code:"ES",name:"Spain",count:1800},
+        {code:"IT",name:"Italy",count:1700},{code:"BR",name:"Brazil",count:1600},{code:"JP",name:"Japan",count:420},
+        {code:"CA",name:"Canada",count:1400},{code:"AU",name:"Australia",count:1100},{code:"NL",name:"Netherlands",count:1050}
+      ];
+    }
+    renderCountries();
+  }
+
+  function renderCountries() {
+    const q = $("wrCountryFilter").value.trim().toLowerCase();
+    const box = $("wrCountries"); box.innerHTML = "";
+    COUNTRIES.filter(c => {
+      if (CUR_REG !== "all" && !(REGION_MAP[CUR_REG] && REGION_MAP[CUR_REG].has(c.code.toUpperCase()))) return false;
+      if (q && !c.name.toLowerCase().includes(q) && !c.code.toLowerCase().includes(q)) return false;
+      return true;
+    }).forEach(c => {
+      const b = document.createElement("button");
+      b.className = "ctry";
+      b.innerHTML = `<span class="fl">${ccFlag(c.code)}</span><span class="cn"><b>${esc(c.name)}</b><small>${c.count ? c.count.toLocaleString() + " stations" : c.code}</small></span>`;
+      b.onclick = () => openCountry(c.code, c.name);
+      box.appendChild(b);
+    });
+  }
+  $("wrCountryFilter").oninput = renderCountries;
+  document.querySelectorAll("#wrRegionChips button").forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll("#wrRegionChips button").forEach(x => x.classList.remove("on"));
+      b.classList.add("on");
+      CUR_REG = b.dataset.reg;
+      renderCountries();
+    };
+  });
+
+  function initWrTags() {
+    const box = $("wrTagChips"); box.innerHTML = "";
+    WR_TAGS.forEach(tag => {
+      const b = document.createElement("button");
+      b.textContent = tag ? tag : "All Genres";
+      if (tag === WR_TAG) b.classList.add("on");
+      b.onclick = () => {
+        WR_TAG = tag; WR_OFF = 0;
+        box.querySelectorAll("button").forEach(x => x.classList.remove("on"));
+        b.classList.add("on");
+        fetchCountryStations();
+      };
+      box.appendChild(b);
+    });
+  }
+  initWrTags();
+
+  function openCountry(cc, name) {
+    CUR_CC = cc; CUR_COUNTRY_NAME = name; WR_OFF = 0; WR_TAG = "";
+    $("wrCountryPicker").hidden = true;
+    $("wrStationBrowser").hidden = false;
+    $("wrCurCountry").textContent = `${ccFlag(cc)} ${name}`;
+    initWrTags();
+    fetchCountryStations();
+  }
+  $("wrBackCountries").onclick = () => {
+    $("wrStationBrowser").hidden = false;
+    $("wrStationBrowser").hidden = true;
+    $("wrCountryPicker").hidden = false;
+    $("wrPreviewAudio").pause();
+  };
+  $("wrSearchBtn").onclick = () => { WR_OFF = 0; fetchCountryStations(); };
+  $("wrSort").onchange = $("wrCodec").onchange = () => { WR_OFF = 0; fetchCountryStations(); };
+  $("wrPrevPage").onclick = () => { if (WR_OFF >= 30) { WR_OFF -= 30; fetchCountryStations(); } };
+  $("wrNextPage").onclick = () => { WR_OFF += 30; fetchCountryStations(); };
+
+  async function fetchCountryStations() {
+    const ul = $("wrFound");
+    ul.innerHTML = "<li><div class='name'><b>Loading stations from " + esc(CUR_COUNTRY_NAME) + "…</b></div></li>";
+    const sort = $("wrSort").value, codec = $("wrCodec").value, q = $("wrStationQ").value.trim();
+    $("wrPageInfo").textContent = `Page ${Math.floor(WR_OFF / 30) + 1}`;
+    let rows = [];
+    try {
+      if (DEMO) {
+        const u = `https://de1.api.radio-browser.info/json/stations/search?limit=30&offset=${WR_OFF}&hidebroken=true&countrycode=${encodeURIComponent(CUR_CC)}&order=${encodeURIComponent(sort)}&reverse=${sort==="name"?"false":"true"}` +
+                  (WR_TAG ? `&tag=${encodeURIComponent(WR_TAG)}` : "") + (q ? `&name=${encodeURIComponent(q)}` : "") + (codec ? `&codec=${encodeURIComponent(codec)}` : "");
+        const raw = await apiGet(u);
+        rows = raw.filter(r => !r.codec || /mp3|aac/i.test(r.codec)).map(r => ({
+          name: r.name, genre: (r.tags || "").split(",")[0], cc: r.countrycode, codec: r.codec || "MP3",
+          bitrate: r.bitrate || 0, url: r.url_resolved || r.url, icon: r.favicon || ""
+        }));
+      } else {
+        const u = `/api/radio/stations?cc=${encodeURIComponent(CUR_CC)}&tag=${encodeURIComponent(WR_TAG)}&sort=${encodeURIComponent(sort)}&q=${encodeURIComponent(q)}&codec=${encodeURIComponent(codec)}&offset=${WR_OFF}&limit=30`;
+        rows = await apiGet(u);
+      }
+    } catch (e) { ul.innerHTML = `<li><div class='name'><b>Error: ${esc(e.message)}</b></div></li>`; return; }
+
+    ul.innerHTML = "";
+    if (!rows.length) { ul.innerHTML = "<li><div class='name'><b>No stations matched this filter.</b></div></li>"; return; }
+    rows.forEach(s => {
+      const li = document.createElement("li");
+      const meta = [s.genre, s.codec, s.bitrate ? s.bitrate + "k" : ""].filter(Boolean).join(" · ");
+      li.innerHTML = `<div class="art">${s.icon ? `<img src="${esc(s.icon)}" onerror="this.remove()" alt="">` : ""}${ccFlag(s.cc || CUR_CC)}</div>
+                      <div class="name"><b>${esc(s.name)}</b><small>${esc(meta || CUR_COUNTRY_NAME)}</small></div>
+                      <button class="sm" title="Preview in browser">▶</button>
+                      <button class="sm go" title="Play now on PS5">PS5</button>
+                      <button class="sm" title="Save to My Stations">+ Save</button>`;
+      const btns = li.querySelectorAll("button");
+      btns[0].onclick = e => {
+        e.stopPropagation();
+        const a = $("wrPreviewAudio");
+        a.hidden = false; a.src = s.url; a.play().catch(() => showToast("Browser cannot play this stream directly — try PS5 button!"));
+      };
+      btns[1].onclick = e => { e.stopPropagation(); sendCmd(`playurl ${s.name}=${s.url}`); showToast("Playing " + s.name + " on PS5!"); };
+      btns[2].onclick = async e => {
+        e.stopPropagation();
+        await saveNewStation(s.name, s.genre || CUR_CC, s.url, s.icon);
+      };
+      ul.appendChild(li);
+    });
+  }
+
+  async function saveNewStation(name, genre, url, iconUrl) {
+    const cleanName = name.replace(/[=|\r\n]/g, " ").trim().slice(0, 48);
+    const cleanGenre = (genre || "").replace(/[=|\r\n]/g, " ").trim().slice(0, 24);
+    const existing = (STATE && STATE.stations) ? STATE.stations.slice() : [];
+    if (existing.some(x => x.url === url)) { showToast("Station already saved!"); return; }
+    existing.push({ name: cleanName, genre: cleanGenre, url });
+    const text = existing.map(x => `${x.name}${x.genre ? "|" + x.genre : ""}=${x.url}`).join("\n") + "\n";
+    try {
+      await apiPost("/api/stations", text);
+      if (iconUrl && !DEMO) apiPost("/api/icon", `${cleanName}\n${iconUrl}`).catch(() => {});
+      showToast("Saved station: " + cleanName);
+      pollState();
+    } catch (e) { showToast(e.message); }
+  }
+
+  $("stAddBtn").onclick = () => {
+    const n = $("stName").value.trim(), g = $("stGenre").value.trim(), u = $("stUrl").value.trim();
+    if (!n || !u) { showToast("Enter station name and stream URL"); return; }
+    saveNewStation(n, g, u, "");
+  };
+
+  function renderSavedStations(stations) {
+    $("stCount").textContent = stations.length;
+    const ul = $("savedStations"); ul.innerHTML = "";
+    const stFirst = STATE ? (STATE.st_first || 3) : 3;
+    stations.forEach((s, i) => {
+      const li = document.createElement("li");
+      if (STATE && STATE.folder === stFirst + i) li.classList.add("on");
+      li.innerHTML = `<div class="art"><img src="/icon?n=${i}" onerror="this.remove()" alt="">FM</div>
+                      <div class="name"><b>${esc(s.name)}</b><small>${esc(s.genre || s.url)}</small></div>
+                      <button class="star">★</button><button class="sm">✕</button>`;
+      li.onclick = () => sendCmd("cat " + (stFirst + i));
+      li.querySelector(".star").onclick = e => { e.stopPropagation(); sendCmd(`fav ${stFirst + i} 0`); showToast("Toggled favorite"); };
+      li.querySelectorAll("button")[1].onclick = async e => {
+        e.stopPropagation();
+        const rest = stations.filter((_, idx) => idx !== i);
+        const text = rest.map(x => `${x.name}${x.genre ? "|" + x.genre : ""}=${x.url}`).join("\n") + "\n";
+        await apiPost("/api/stations", text);
+        pollState();
+      };
+      ul.appendChild(li);
+    });
+  }
+
+  $("gtaLoadBtn").onclick = async () => {
+    const ul = $("gtaList"); ul.innerHTML = "<li><div class='name'><b>Loading gtaradio.net…</b></div></li>";
+    try {
+      const r = await fetch(DEMO ? "https://gtaradio.net/streaming" : "/api/gtaradio?u=list");
+      const txt = await r.text();
+      ul.innerHTML = "";
+      const lines = txt.split(/\r?\n/);
+      for (let i = 0; i < lines.length; i++) {
+        if (!lines[i].startsWith("#EXTINF")) continue;
+        const name = (lines[i].split(",")[1] || "GTA Radio").trim();
+        const url = (lines[i + 1] || "").trim();
+        if (!url.startsWith("http")) continue;
+        const li = document.createElement("li");
+        li.innerHTML = `<div class="art">GTA</div><div class="name"><b>${esc(name)}</b><small>${esc(url)}</small></div><button class="sm go">+ Save</button>`;
+        li.querySelector("button").onclick = e => { e.stopPropagation(); saveNewStation(name, "GTA Classic", url, ""); };
+        ul.appendChild(li);
+      }
+    } catch { ul.innerHTML = "<li><div class='name'><b>gtaradio.net available on PS5 via /api/gtaradio</b></div></li>"; }
+  };
+
+  /* ---- MUSIC, NET, SOUNDCLOUD, FAVORITES, QUEUE, LOGS ---- */
+  async function loadFavs() {
+    const ul = $("favList"); ul.innerHTML = "";
+    const rows = DEMO ? [{kind:3,name:"Kavinsky - Nightcall",sub:"Vice Night Drive",src:"Spotify",f:0,n:0}] : await apiGet("/api/favs").catch(() => []);
+    if (!rows.length) { ul.innerHTML = "<li><div class='name'><b>No favorites yet — click ★ on any track or station!</b></div></li>"; return; }
+    rows.forEach((f, i) => {
+      const li = document.createElement("li");
+      li.innerHTML = `<div class="art">★</div><div class="name"><b>${esc(f.name)}</b><small>${esc([f.sub, f.src].filter(Boolean).join(" · "))}</small></div><button class="star" aria-pressed="true">★</button>`;
+      li.onclick = () => sendCmd("goto fav " + i);
+      li.querySelector(".star").onclick = e => { e.stopPropagation(); sendCmd("fav fav " + i); setTimeout(loadFavs, 300); };
+      ul.appendChild(li);
+    });
+  }
+
+  let MUSIC_ROWS = [];
+  async function loadMusic() {
+    MUSIC_ROWS = DEMO ? [["Night Drive Theme","PS5","Vice Synth","Outrun","Synthwave","PS5",""]] : await apiGet("/api/music").catch(() => []);
+    $("mSummary").textContent = `${MUSIC_ROWS.length} tracks indexed`;
+    renderMusic();
+    if (!DEMO) {
+      const srcs = await apiPost("/api/net/sources").catch(() => []);
+      const sul = $("netSources"); sul.innerHTML = "";
+      (Array.isArray(srcs) ? srcs : []).forEach((s, i) => {
+        const li = document.createElement("li");
+        li.innerHTML = `<div class="name"><b>${esc(s.name || s.url)}</b><small>${esc(s.url)}</small></div><button class="sm">Remove</button>`;
+        li.querySelector("button").onclick = async () => { await apiPost("/api/net/del", String(i)); loadMusic(); };
+        sul.appendChild(li);
+      });
+    }
+  }
+  function renderMusic() {
+    const q = $("mFilter").value.trim().toLowerCase(), ul = $("musicList"); ul.innerHTML = "";
+    const mf = STATE ? STATE.music : 4;
+    MUSIC_ROWS.forEach((r, i) => {
+      const text = r.join(" ").toLowerCase();
+      if (q && !text.includes(q)) return;
+      const li = document.createElement("li");
+      li.innerHTML = `<div class="art">♪</div><div class="name"><b>${esc(r[0])}</b><small>${esc([r[2], r[3], r[5]].filter(Boolean).join(" · "))}</small></div><button class="star">★</button>`;
+      li.onclick = () => sendCmd(`goto ${mf} ${i}`);
+      li.querySelector(".star").onclick = e => { e.stopPropagation(); sendCmd(`fav ${mf} ${i}`); };
+      ul.appendChild(li);
+    });
+  }
+  $("mFilter").oninput = renderMusic;
+  $("netAddBtn").onclick = async () => {
+    await apiPost("/api/net/add", `${$("netAddr").value.trim()}\n${$("netUser").value.trim()}\n${$("netPass").value}\n${$("netLabel").value.trim()}`).catch(e => showToast(e.message));
+    loadMusic();
+  };
+  $("netScanBtn").onclick = () => apiPost("/api/net/scan").then(() => showToast("Scanning network sources…")).catch(e => showToast(e.message));
+  $("scAddBtn").onclick = async () => {
+    const u = $("scUrl").value.trim(); if (!u) return;
+    const list = ((STATE && STATE.profiles) || []).concat([u]);
+    await apiPost("/api/soundcloud", list.join("\n") + "\n").catch(e => showToast(e.message));
+    $("scUrl").value = ""; pollState();
+  };
+  $("scSyncBtn").onclick = () => apiPost("/api/sync").then(() => showToast("SoundCloud sync started")).catch(e => showToast(e.message));
+
+  async function loadQueueHistory() {
+    const q = DEMO ? ["The Midnight - Los Angeles", "FM-84 - Running in the Night"] : await apiGet("/api/queue").catch(() => []);
+    const h = DEMO ? ["Kavinsky - Nightcall", "Galgalatz (IL)", "Daft Punk - Voyager"] : await apiGet("/api/history").catch(() => []);
+    const qul = $("queueList"); qul.innerHTML = q.length ? "" : "<li><div class='name'><b>Queue is empty — search any Spotify or YouTube Music song and click + Queue</b></div></li>";
+    q.forEach((nm, i) => {
+      const li = document.createElement("li");
+      li.innerHTML = `<div class="name"><b>${esc(nm)}</b><small>Up Next #${i+1}</small></div><button class="sm">✕</button>`;
+      li.querySelector("button").onclick = () => { sendCmd("qdel " + i); setTimeout(loadQueueHistory, 300); };
+      qul.appendChild(li);
+    });
+    const hul = $("histList"); hul.innerHTML = h.length ? "" : "<li><div class='name'><b>No playback history yet</b></div></li>";
+    h.forEach(nm => {
+      const li = document.createElement("li");
+      li.innerHTML = `<div class="name"><b>${esc(nm)}</b></div>`;
+      hul.appendChild(li);
+    });
+  }
+
+  /* Logs */
+  async function loadLogs() {
+    if (DEMO) { $("logView").textContent = "sys: Vice Radio FM 1.0.0 (min PS5 FW 14.42, min GTA VI 1.003)\nsys: firmware 14.42 (meets min 14.42)\nsys: game PPSA38500 version 01.003.001 (meets min 1.003)\ngame: radio hook installed\nweb: listening on port 9180"; return; }
+    const logs = await apiGet("/api/logs").catch(() => []);
+    const sel = $("logSel"); sel.innerHTML = "";
+    logs.forEach(l => { const o = document.createElement("option"); o.value = l.name; o.textContent = `${l.name} (${Math.ceil(l.size/1024)} KB)`; sel.appendChild(o); });
+    if (logs.length) viewLog(logs[0].name);
+  }
+  async function viewLog(name) {
+    const r = await fetch("/api/log?name=" + encodeURIComponent(name));
+    $("logView").textContent = await r.text();
+  }
+  $("logsCard").ontoggle = () => { if ($("logsCard").open) loadLogs(); };
+  $("logSel").onchange = () => viewLog($("logSel").value);
+  $("logRefresh").onclick = loadLogs;
+  $("logCopy").onclick = () => navigator.clipboard.writeText($("logView").textContent).then(() => showToast("Log copied!"));
+  $("logDl").onclick = () => { if ($("logSel").value) location.href = "/api/log?name=" + encodeURIComponent($("logSel").value) + "&download=1"; };
+
+  /* Polling PS5 state */
+  async function pollState() {
+    try {
+      const s = await apiGet("/api/state");
+      DEMO = false;
+      $("demoBanner").hidden = true;
+      STATE = s;
+      $("verBadge").textContent = "v" + (s.version || "1.0.0");
+      $("nowTitle").textContent = s.now || "Nothing playing";
+      $("nowSub").textContent = s.paused ? "Paused" : s.audible ? "Playing in GTA VI" : "Waiting for GTA VI radio";
+      $("nowcard").classList.toggle("paused", !!s.paused || !s.audible);
+      $("codecBadge").textContent = s.codec || "PCM 48kHz";
+      $("offlineBadge").hidden = !s.offline;
+      if (s.sleep > 0) { $("sleepBadge").hidden = false; $("sleepBadge").textContent = "Sleep: " + Math.ceil(s.sleep / 60) + "m"; }
+      else $("sleepBadge").hidden = true;
+      if (s.dur > 0) {
+        $("prog").hidden = false;
+        $("p-at").textContent = fmtTime(s.elapsed);
+        $("p-len").textContent = fmtTime(s.dur);
+        $("p-fill").style.width = Math.min(100, Math.round(s.elapsed * 100 / s.dur)) + "%";
+      } else $("prog").hidden = true;
+      if (document.activeElement !== $("vol")) { $("vol").value = s.vol; $("vol").style.setProperty("--p", s.vol + "%"); $("vol-v").textContent = s.vol; }
+      if (document.activeElement !== $("fvol")) { $("fvol").value = s.fvol; $("fvol").style.setProperty("--p", s.fvol + "%"); $("fvol-v").textContent = s.fvol; }
+      const eqEl = $("eq-" + (s.eq || "flat")); if (eqEl) eqEl.checked = true;
+      const xfEl = $("xf-" + (s.xfade || 0)); if (xfEl) xfEl.checked = true;
+      $("f-pause").checked = s.foot === "pause"; $("f-play").checked = s.foot === "play";
+      $("sh-on").checked = !!s.shuffle; $("sh-off").checked = !s.shuffle;
+      $("en-on").checked = s.endless !== false; $("en-off").checked = s.endless === false;
+      $("nt-on").checked = !!s.notify; $("nt-off").checked = !s.notify;
+      renderSavedStations(s.stations || []);
+      const scul = $("scList"); scul.innerHTML = "";
+      (s.profiles || []).forEach(u => { const li = document.createElement("li"); li.innerHTML = `<div class="name"><b>${esc(u)}</b></div>`; scul.appendChild(li); });
+    } catch {
+      if (!DEMO) {
+        DEMO = true;
+        $("demoBanner").hidden = false;
+        STATE = { version:"1.0.0", now:"Kavinsky - Nightcall", paused:false, audible:true, vol:70, fvol:40, dur:258, elapsed:92, eq:"vice", xfade:2, codec:"AAC 128k", folder:0, pos:0, st_first:3, stations:[{name:"Galgalatz",genre:"Pop · IL",url:"https://glzwizzlv.bynetcdn.com/glglz_mp3"},{name:"SomaFM Groove Salad",genre:"Chillout · US",url:"https://ice2.somafm.com/groovesalad-128-mp3"}] };
+        $("nowTitle").textContent = STATE.now;
+        $("nowSub").textContent = "Spotify · Vice Night Drive (Demo Preview)";
+        $("codecBadge").textContent = STATE.codec;
+        $("prog").hidden = false; $("p-at").textContent = "1:32"; $("p-len").textContent = "4:18"; $("p-fill").style.width = "36%";
+        renderSavedStations(STATE.stations);
+        loadSpotifyPlaylists(); loadSpotifyTracks(); loadYtmPlaylists(); loadYtmTracks();
+      }
+    }
+  }
+
+  initLang();
+  renderSpotifyCatalog(SP_CATALOG_FALLBACK);
+  renderYtmCatalog(YT_CATALOG_FALLBACK);
+  finishSpotifyPkce();
+  pollState().then(() => {
+    if (!DEMO) {
+      apiPost("/api/spotify/catalog").then(c => c.items && renderSpotifyCatalog(c.items)).catch(()=>{});
+      apiPost("/api/ytm/catalog").then(c => c.moods && renderYtmCatalog(c)).catch(()=>{});
+      loadSpotifyStatus(); loadSpotifyPlaylists(); loadSpotifyTracks();
+      loadYtmStatus(); loadYtmPlaylists(); loadYtmTracks();
+    }
+  });
+  setInterval(() => { if (!DEMO) pollState(); }, 2500);
+})();
+</script>
+</body>
+</html>

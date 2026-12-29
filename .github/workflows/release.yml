@@ -1,0 +1,75 @@
+name: Release build
+
+# Builds gta6-vice-radio-fm.elf (single-file player + menu + embedded web UI) against
+# ps5-payload-dev/sdk master (PS5 firmware 14.42+ support) and attaches it + SHA256SUMS.txt to the release.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check version
+        id: version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          VERSION=$(sed -n 's/^#define RADIO_VERSION "\(.*\)"/\1/p' src/player/radio_version.h)
+          test -n "$VERSION" || { echo "RADIO_VERSION not found in src/player/radio_version.h"; exit 1; }
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ -n "$TAG" ] && [ "$TAG" != "v$VERSION" ]; then
+            echo "Release tag $TAG does not match RADIO_VERSION v$VERSION."
+            exit 1
+          fi
+
+      - name: Install toolchain
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq git clang-18 lld-18 llvm-18 make python3 python3-pyelftools wget unzip xz-utils
+
+      - name: Build PS5 Payload SDK (14.42+) with mbedTLS & libcurl
+        run: |
+          echo "PS5_PAYLOAD_SDK=$RUNNER_TEMP/ps5-payload-sdk" >> "$GITHUB_ENV"
+          PS5_PAYLOAD_SDK="$RUNNER_TEMP/ps5-payload-sdk" bash .github/scripts/setup-sdk.sh
+
+      - name: Build PS5 payloads
+        run: |
+          export PATH="/usr/lib/llvm-18/bin:$PATH"
+          make -j"$(nproc)"
+          ls -lh gta6-vice-radio-fm*.elf
+
+      - name: Generate checksums
+        run: |
+          mkdir -p dist
+          cp gta6-vice-radio-fm.elf gta6-vice-radio-fm-player.elf gta6-vice-radio-fm-menu.elf dist/
+          (cd dist && sha256sum -- *.elf > ../SHA256SUMS.txt)
+          cat SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vice-radio-fm-${{ steps.version.outputs.version }}
+          path: |
+            gta6-vice-radio-fm.elf
+            gta6-vice-radio-fm-player.elf
+            gta6-vice-radio-fm-menu.elf
+            SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Attach assets to GitHub Release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release upload "$TAG" --clobber \
+            gta6-vice-radio-fm.elf \
+            gta6-vice-radio-fm-player.elf \
+            gta6-vice-radio-fm-menu.elf \
+            SHA256SUMS.txt

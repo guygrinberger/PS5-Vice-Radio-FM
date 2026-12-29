@@ -1,0 +1,59 @@
+// Host test of GTA VI 1.003+ offset resolver, AOB signature scanner, and dynamic cave assemblers.
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include "game_sig.h"
+#include "txt_cave.h"
+
+int main(void) {
+    struct game_offsets o;
+    game_sig_defaults(&o);
+    assert(o.base == 0x400000ULL && o.radio_obj == 0xDCEC6C0ULL && o.o_wheel == 0x964u && o.from_ini == 0);
+
+    /* offsets.ini parsing */
+    const char *ini =
+        "# GTA VI 01.003.000 custom profile\n"
+        "radio_obj = 0xDE10000\n"
+        "o_wheel = 0x968\n"
+        "txt_site = 0x1F80000 ; inline comment\n"
+        "mvfg_bridge = 0xE800000\n"
+        "unknown_key = 0x1234\n";
+    int n = game_sig_parse_ini(ini, &o);
+    assert(n == 4 && o.from_ini == 1);
+    assert(o.radio_obj == 0xDE10000ULL && o.o_wheel == 0x968u && o.txt_site == 0x1F80000ULL && o.mvfg_bridge == 0xE800000ULL);
+
+    /* AOB signature scan: SIG_RIP, SIG_IMM32, SIG_IMM8, SIG_MATCH, and duplicate rejection */
+    uint8_t code[64];
+    memset(code, 0x90, sizeof code);
+    /* at RVA 0x100010: 48 8B 05 78 56 34 12  (mov rax, [rip + 0x12345678]) -> target = 0x100017 + 0x12345678 */
+    uint8_t insn[] = { 0x48, 0x8B, 0x05, 0x78, 0x56, 0x34, 0x12, 0x8B, 0x80, 0x64, 0x09, 0x00, 0x00 };
+    memcpy(code + 16, insn, sizeof insn);
+    uint64_t val = 0;
+    assert(game_sig_scan_buf(code, sizeof code, 0x100000ULL, "48 8B 05 ?? ?? ?? ?? 8B 80", SIG_RIP, 3, 7, 0, &val) == 1);
+    assert(val == 0x100017ULL + 0x12345678ULL);
+    assert(game_sig_scan_buf(code, sizeof code, 0x100000ULL, "8B 80 ?? ?? ?? ??", SIG_IMM32, 2, 0, 0, &val) == 1);
+    assert(val == 0x964u);
+    assert(game_sig_scan_buf(code, sizeof code, 0x100000ULL, "48 8B 05 ?? ?? ?? ??", SIG_MATCH, 0, 0, 0, &val) == 1);
+    assert(val == 0x100010ULL);
+    /* Duplicate match returns -1 */
+    memcpy(code + 40, insn, 7);
+    assert(game_sig_scan_buf(code, sizeof code, 0x100000ULL, "48 8B 05 ?? ?? ?? ??", SIG_MATCH, 0, 0, 0, &val) == -1);
+
+    /* Dynamic cave assemblers MUST match the checked-in baseline caves byte-for-byte */
+    uint8_t txt_cave[42], txt_jmp[5];
+    assert(game_sig_build_txt_cave(TXT_SITE_RVA, TXT_CAVE_RVA, TXT_SLOT_RVA, 0xFD094486u, TXT_SITE_ORIG, txt_cave, txt_jmp) == 1);
+    assert(memcmp(txt_cave, TXT_CAVE, sizeof TXT_CAVE) == 0);
+    assert(memcmp(txt_jmp, TXT_SITE_JMP, sizeof TXT_SITE_JMP) == 0);
+
+    uint8_t trk_cave[24], trk_jmp[5];
+    assert(game_sig_build_trk_cave(TRK_SITE_RVA, TRK_CAVE_RVA, TRK_SLOT_RVA, TRK_SITE_ORIG, trk_cave, trk_jmp) == 1);
+    assert(memcmp(trk_cave, TRK_CAVE, sizeof TRK_CAVE) == 0);
+    assert(memcmp(trk_jmp, TRK_SITE_JMP, sizeof TRK_SITE_JMP) == 0);
+
+    /* Relocated GTA VI 1.003 RVAs also assemble cleanly */
+    assert(game_sig_build_txt_cave(0x1F80000ULL, 0x9100000ULL, 0xE900000ULL, 0xFD094486u, TXT_SITE_ORIG, txt_cave, txt_jmp) == 1);
+    assert(txt_jmp[0] == 0xE9 && txt_cave[41] == 0xC3);
+
+    puts("ok: offsets.ini, AOB scanner, and dynamic cave assemblers verified byte-for-byte");
+    return 0;
+}
