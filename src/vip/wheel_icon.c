@@ -1,4 +1,4 @@
-// Our own picture for the station in the radio wheel (GTA VI, PPSA38500 01.002.001), after VI-Patch's "own wheel icon":
+// Our own picture for the station in the radio wheel (GTA VI, all regions), after VI-Patch's "own wheel icon":
 //   1. a one-shot hook at the game's text lookup (cave/icon.c, a game UI thread runs it) asks the game's UI image
 //      factory for a 128x128 RGBA image; the payload writes the pixels into it;
 //   2. the same hook, a second time, starts one helper thread that asks the render thread for the image's texture;

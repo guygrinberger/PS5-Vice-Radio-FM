@@ -1,7 +1,10 @@
 // Host test of GTA VI 1.003+ offset resolver, AOB signature scanner, and dynamic cave assemblers.
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include "game_sig.h"
 #include "txt_cave.h"
 
@@ -54,6 +57,36 @@ int main(void) {
     assert(game_sig_build_txt_cave(0x1F80000ULL, 0x9100000ULL, 0xE900000ULL, 0xFD094486u, TXT_SITE_ORIG, txt_cave, txt_jmp) == 1);
     assert(txt_jmp[0] == 0xE9 && txt_cave[41] == 0xC3);
 
-    puts("ok: offsets.ini, AOB scanner, and dynamic cave assemblers verified byte-for-byte");
+    /* Region- & version-aware INI lookup: offsets_<TITLEID>_<VER>.ini -> offsets_<TITLEID>.ini -> offsets.ini */
+    char dir[] = "/tmp/vrfm_sig_XXXXXX";
+    assert(mkdtemp(dir) != NULL);
+    char p1[128], p2[128], p3[128], loaded[320];
+    snprintf(p1, sizeof p1, "%s/offsets.ini", dir);
+    snprintf(p2, sizeof p2, "%s/offsets_PPSA01547.ini", dir);
+    snprintf(p3, sizeof p3, "%s/offsets_PPSA01547_01.003.001.ini", dir);
+    FILE *f = fopen(p1, "w"); fputs("radio_obj=0x1111111\n", f); fclose(f);
+    f = fopen(p2, "w"); fputs("radio_obj=0x2222222\n", f); fclose(f);
+    f = fopen(p3, "w"); fputs("radio_obj=0x3333333\n", f); fclose(f);
+
+    game_sig_defaults(&o);
+    assert(game_sig_load_ini_for(dir, "PPSA01547", "01.003.001", &o, loaded, sizeof loaded) == 1);
+    assert(o.radio_obj == 0x3333333ULL && strstr(loaded, "offsets_PPSA01547_01.003.001.ini"));
+
+    game_sig_defaults(&o);
+    assert(game_sig_load_ini_for(dir, "PPSA01547", "01.003.000", &o, loaded, sizeof loaded) == 1);
+    assert(o.radio_obj == 0x2222222ULL && strstr(loaded, "offsets_PPSA01547.ini"));
+
+    game_sig_defaults(&o);
+    assert(game_sig_load_ini_for(dir, "PPSA29660", "01.003.001", &o, loaded, sizeof loaded) == 1);
+    assert(o.radio_obj == 0x1111111ULL && strstr(loaded, "offsets.ini"));
+
+    /* Reject path traversal in title_id */
+    game_sig_defaults(&o);
+    assert(game_sig_load_ini_for(dir, "../PPSA01547", "01.003.001", &o, loaded, sizeof loaded) == 1);
+    assert(o.radio_obj == 0x1111111ULL);
+
+    remove(p1); remove(p2); remove(p3); rmdir(dir);
+
+    puts("ok: region-aware offsets.ini, AOB scanner, and dynamic cave assemblers verified byte-for-byte");
     return 0;
 }

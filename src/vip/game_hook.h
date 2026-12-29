@@ -2,8 +2,10 @@
 #include <sys/types.h>
 typedef void (*log_fn)(const char *fmt, ...);
 struct game_offsets;
-/* Starts the game hook module. `data_dir` is checked for an optional offsets.ini profile (GTA VI 1.003+). */
+/* Starts the game hook module. `data_dir` is checked for optional offsets_<TITLEID>.ini / offsets.ini profiles (GTA VI 1.003+). */
 void game_init(log_fn log, const char *data_dir);
+/* Records the detected running GTA VI title ID (e.g. PPSA01547 / PPSA29660 / PPSA38500) and game version for profile lookup. */
+void game_set_title(const char *title_id, const char *game_ver);
 /* The active resolved offsets (read-only after resolution). */
 const struct game_offsets *game_active_offsets(void);
 /* Call a few times a second with the game's pid (-1 = no game): installs the radio hook once the game has built its

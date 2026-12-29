@@ -1,4 +1,4 @@
-// The game side of Vice Radio FM (GTA VI, PPSA38500, v1.003+ with live AOB signature scanning and offsets.ini):
+// The game side of Vice Radio FM (GTA VI — all regions: PPSA01547, PPSA29660, PPSA38500; v1.003+ with live AOB scan & offsets.ini):
 //   1. Resolves game RVAs via <data>/offsets.ini and live x86_64 AOB signature scanning (game_sig.c).
 //   2. Places the wave player hook (ri_cave.h) into unused code padding and points slot 0 of the wave player's
 //      vtable at it: every other station runs untouched, while ours replaces the mixer buffers with 48 kHz PCM.
@@ -24,6 +24,8 @@
 
 static log_fn L;
 static char g_data_dir[160];
+static char g_title_id[16];
+static char g_game_ver[32];
 static struct game_offsets g_off;
 static int g_off_ready;
 static pid_t g_pid = -1;
@@ -50,19 +52,27 @@ static int wr_prot(uint64_t a, const void *i, size_t n) {
     return wr(a, i, n);
 }
 
+void game_set_title(const char *title_id, const char *game_ver) {
+    snprintf(g_title_id, sizeof g_title_id, "%s", title_id ? title_id : "");
+    snprintf(g_game_ver, sizeof g_game_ver, "%s", game_ver ? game_ver : "");
+}
+
 const struct game_offsets *game_active_offsets(void) { return &g_off; }
 
-/* Loads defaults + offsets.ini; if the baseline radio object / wave vtable do not match the running game build
-   (e.g. GTA VI 01.003.000 / 01.003.001+), triggers live AOB signature scanning once for this game PID. */
+/* Loads defaults + per-Title-ID / generic offsets.ini; if the baseline wave vtable does not match the running game build
+   (e.g. PPSA01547 / PPSA29660 / PPSA38500 on 01.003.xxx+), triggers live AOB signature scanning once for this game PID. */
 static void resolve_offsets(void) {
     game_sig_defaults(&g_off);
-    int n_ini = g_data_dir[0] ? game_sig_load_ini(g_data_dir, &g_off) : 0;
-    if (n_ini) L("game: loaded %d custom offset(s) from offsets.ini", n_ini);
+    char loaded[320] = "";
+    int n_ini = g_data_dir[0] ? game_sig_load_ini_for(g_data_dir, g_title_id, g_game_ver, &g_off, loaded, sizeof loaded) : 0;
+    if (n_ini) L("game: loaded %d custom offset(s) from %s (title %s ver %s)", n_ini, loaded,
+                 g_title_id[0] ? g_title_id : "unknown", g_game_ver[0] ? g_game_ver : "unknown");
 
     uint64_t slot = 0, genf = g_off.base + g_off.ri_genf, cave = g_off.base + g_off.ri_cave;
     int vt_match = rd(g_off.base + g_off.ri_vt, &slot, 8) && (slot == genf || slot == cave);
     if (!vt_match && !n_ini) {
-        L("game: baseline vtable mismatch (read %llx vs %llx) — running live 1.003+ AOB signature scan",
+        L("game: baseline vtable mismatch on %s %s (read %llx vs %llx) — running live 1.003+ AOB signature scan",
+          g_title_id[0] ? g_title_id : "GTA VI", g_game_ver[0] ? g_game_ver : "",
           (unsigned long long)slot, (unsigned long long)genf);
         game_sig_scan_process(rd_any, &g_off, L);
     }

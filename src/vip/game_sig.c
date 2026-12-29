@@ -1,4 +1,4 @@
-// GTA VI (PPSA38500, v1.003+) live AOB pattern scanner, offsets.ini loader, and cave assembler.
+// GTA VI (all regions: PPSA01547, PPSA29660, PPSA38500; v1.003+) live AOB pattern scanner, offsets.ini loader, and cave assembler.
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -111,10 +111,7 @@ int game_sig_parse_ini(const char *text, struct game_offsets *o) {
     return applied;
 }
 
-int game_sig_load_ini(const char *data_dir, struct game_offsets *o) {
-    if (!data_dir || !o) return 0;
-    char path[300];
-    snprintf(path, sizeof path, "%s/offsets.ini", data_dir);
+static int load_ini_file(const char *path, struct game_offsets *o) {
     FILE *f = fopen(path, "r");
     if (!f) return 0;
     char *buf = malloc(16384);
@@ -125,6 +122,39 @@ int game_sig_load_ini(const char *data_dir, struct game_offsets *o) {
     int r = game_sig_parse_ini(buf, o);
     free(buf);
     return r;
+}
+
+static int safe_id_token(const char *s) {
+    if (!s || !s[0] || !strcmp(s, "unknown")) return 0;
+    for (; *s; s++) {
+        if (!isalnum((unsigned char)*s) && *s != '.' && *s != '-' && *s != '_') return 0;
+    }
+    return 1;
+}
+
+int game_sig_load_ini_for(const char *data_dir, const char *title_id, const char *game_ver,
+                          struct game_offsets *o, char *loaded_path, size_t path_cap) {
+    if (!data_dir || !o) return 0;
+    if (loaded_path && path_cap) loaded_path[0] = 0;
+    char candidates[3][320];
+    int nc = 0;
+    if (safe_id_token(title_id) && safe_id_token(game_ver))
+        snprintf(candidates[nc++], sizeof candidates[0], "%s/offsets_%s_%s.ini", data_dir, title_id, game_ver);
+    if (safe_id_token(title_id))
+        snprintf(candidates[nc++], sizeof candidates[0], "%s/offsets_%s.ini", data_dir, title_id);
+    snprintf(candidates[nc++], sizeof candidates[0], "%s/offsets.ini", data_dir);
+    for (int i = 0; i < nc; i++) {
+        int r = load_ini_file(candidates[i], o);
+        if (r > 0) {
+            if (loaded_path && path_cap) snprintf(loaded_path, path_cap, "%s", candidates[i]);
+            return r;
+        }
+    }
+    return 0;
+}
+
+int game_sig_load_ini(const char *data_dir, struct game_offsets *o) {
+    return game_sig_load_ini_for(data_dir, NULL, NULL, o, NULL, 0);
 }
 
 /* Parses an IDA hex pattern ("48 8B 05 ?? ??") into parallel byte + mask arrays. Returns length, 0 on error. */
@@ -276,7 +306,7 @@ enum {
     T_TRK_SITE, T_TXT_CLASS, T_SIG_MAX
 };
 
-/* Cross-version x86_64 patterns for GTA VI (PPSA38500 01.002.xxx / 01.003.xxx+). */
+/* Cross-version x86_64 patterns for GTA VI (all regions: PPSA01547, PPSA29660, PPSA38500; 01.002.xxx / 01.003.xxx+). */
 static const struct sig_spec SPECS[] = {
     { "radio_mgr+veh",
       "48 8B 05 ?? ?? ?? ?? 48 8B 80 ?? ?? ?? ?? 48 85 C0 0F 84 ?? ?? ?? ?? 8B B8 9C 00 00 00",

@@ -1,14 +1,17 @@
-# GTA VI `1.003+` Offset Resolution & `offsets.ini` Guide
+# GTA VI `1.003+` Offset Resolution & `offsets.ini` Guide (All Regions)
 
-GTA VI (`PPSA38500`) game patches (`01.003.000`, `01.003.001`, and newer) shift code and data RVAs relative to `0x400000`. **PS5 Vice Radio FM** is designed to adapt safely without crashing or corrupting memory.
+GTA VI game patches (`01.003.000`, `01.003.001`, and newer) and regional releases (**`PPSA01547`** US/EU/Global, **`PPSA29660`** JP, **`PPSA38500`** AU/NZ) can shift code and data RVAs relative to `0x400000`. **PS5 Vice Radio FM** does **not** lock to a single Title ID — it attaches to the running `eboot.bin` process and adapts safely without crashing or corrupting memory.
 
 ---
 
 ## How Automatic Resolution Works
 
-When Vice Radio FM attaches to GTA VI (`eboot.bin`), `game_hook.c` + `game_sig.c` execute three steps:
+When Vice Radio FM attaches to GTA VI (`eboot.bin`), `player.c` reads the console's running Title ID & game version via `sceKernelGetAppInfo()`, and `game_hook.c` + `game_sig.c` execute three steps:
 
-1. **Check `/data/gta6-vice-radio-fm/offsets.ini`**: If you placed a custom offset profile for your exact GTA VI update, those values are loaded first.
+1. **Check Per-Title-ID / Per-Version INI Profiles** under `/data/gta6-vice-radio-fm/` in order:
+   - `offsets_<TITLEID>_<VER>.ini` (e.g. `offsets_PPSA01547_01.003.001.ini`)
+   - `offsets_<TITLEID>.ini` (e.g. `offsets_PPSA01547.ini`)
+   - `offsets.ini` (generic fallback)
 2. **Validate Baseline Vtable & Live AOB Scan**:
    - The player reads the expected audio wave-player vtable pointer and text-object vtable pointer.
    - If the live game binary differs from baseline (such as on GTA VI `01.003.xxx`), Vice Radio FM automatically runs a live **x86_64 AOB signature scan** across the executable image in 256 KiB chunks via `kx_mdbg_copyout`, resolving:
@@ -24,9 +27,9 @@ When Vice Radio FM attaches to GTA VI (`eboot.bin`), `game_hook.c` + `game_sig.c
 
 ---
 
-## Creating a Custom `/data/gta6-vice-radio-fm/offsets.ini`
+## Creating a Custom Offset Profile (`offsets_<TITLEID>.ini` or `offsets.ini`)
 
-If a newly released GTA VI `1.003.x` / `1.004.x` patch moves RVAs that cannot be auto-scanned (such as `ri_vt`, `ri_genf`, `ri_st`, `ri_cave`, or `mvfg_bridge`), drop an `offsets.ini` file into `/data/gta6-vice-radio-fm/offsets.ini` via FTP and restart the payload.
+If a regional build (such as a retail `PPSA01547` disc/PSN copy with `.text` XOM on FW 14.42+) or a newly released `1.003.x` / `1.004.x` patch moves RVAs that cannot be auto-scanned (such as `ri_vt`, `ri_genf`, `ri_st`, `ri_cave`, or `mvfg_bridge`), drop a profile into `/data/gta6-vice-radio-fm/` via FTP (for example `/data/gta6-vice-radio-fm/offsets_PPSA01547_01.003.001.ini` or `/data/gta6-vice-radio-fm/offsets.ini`) and restart the payload.
 
 All addresses are RVAs (relative to `base`, default `0x400000`) written in hexadecimal (`0x...`), except `txt_class` which is an absolute address (`base + RVA`). Lines starting with `#` or `;` are comments.
 

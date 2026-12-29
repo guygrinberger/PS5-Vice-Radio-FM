@@ -7,7 +7,7 @@ Complete setup and feature guide for **PS5 Vice Radio FM** (`v1.0.0`) on jailbro
 ## 1. Prerequisites Checklist
 
 1. **PS5 Firmware 14.42 or higher** with an active ELF loader on port `9021`.
-2. **GTA VI (`PPSA38500`) version `01.003.000` or higher**.
+2. **GTA VI version `01.003.000` or higher** — all regional Title IDs supported (`PPSA01547` US/EU/Global, `PPSA29660` JP, `PPSA38500` AU/NZ).
 3. **`ps5-mvfg` (V0.10+ / `ps5-fgng`)** loaded so the in-game overlay menu and now-playing cards render on screen.
 4. **Internet connection with nanoDNS** configured in PS5 Network Settings.
    - Because nanoDNS blocks Sony domains and may restrict standard DNS queries, Vice Radio FM automatically configures `libcurl` with **DNS-over-HTTPS (`https://1.1.1.1/dns-query`)** so Spotify, YouTube Music, Radio-Browser, and radio streams connect reliably without touching Sony servers.

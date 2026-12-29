@@ -1,7 +1,7 @@
-// GTA VI (PPSA38500, v1.003+) runtime offset resolver, live AOB signature scanner, and cave relocator.
+// GTA VI (all regions: PPSA01547, PPSA29660, PPSA38500; v1.003+) runtime offset resolver, live AOB scanner, and cave relocator.
 //
 // Resolution order when attaching to a running GTA VI process:
-//   1. <data>/offsets.ini — optional per-version / user-supplied RVA profile (key=0xHEX).
+//   1. <data>/offsets_<TITLEID>_<VER>.ini -> <data>/offsets_<TITLEID>.ini -> <data>/offsets.ini
 //   2. Live AOB byte-pattern scan of the game's executable image in memory (256 KiB chunks via kernel copyout),
 //      automatically adapting to GTA VI 01.003.xxx and future patches when RVAs shift.
 //   3. Strict safety verification before patching a single byte: vtable slot, prologue bytes, and free cave padding
@@ -60,6 +60,14 @@ int game_sig_parse_ini(const char *text, struct game_offsets *o);
 
 /* Loads <data_dir>/offsets.ini if present. Returns number of applied keys (0 if missing). */
 int game_sig_load_ini(const char *data_dir, struct game_offsets *o);
+
+/* Region- & version-aware INI loader. Tries in order:
+ *   1. <data_dir>/offsets_<title_id>_<game_ver>.ini (e.g. offsets_PPSA01547_01.003.001.ini)
+ *   2. <data_dir>/offsets_<title_id>.ini            (e.g. offsets_PPSA01547.ini)
+ *   3. <data_dir>/offsets.ini
+ * Copies the matched path into `loaded_path` (if non-NULL) and returns applied key count (0 if none). */
+int game_sig_load_ini_for(const char *data_dir, const char *title_id, const char *game_ver,
+                          struct game_offsets *o, char *loaded_path, size_t path_cap);
 
 /* Scans `buf` (loaded at `buf_rva`, size `buf_len`) for an IDA-style hex pattern ("48 8B 05 ?? ?? ?? ??").
  * On unique match within this chunk, computes the resolved value according to `kind` and returns 1.

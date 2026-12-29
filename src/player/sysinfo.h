@@ -109,7 +109,7 @@ int sceKernelGetSystemSwVersion(void *out);       /* libkernel: 0x28 bytes, the 
 int sceKernelGetAppInfo(int pid, void *out);      /* libkernel: the title id at 0x10 */
 int sceSystemServiceParamGetInt(int id, int *value);
 
-/* The game of process pid: its title id ("PPSA38500") and the version its param.json names ("01.002.001"); each
+/* The game of process pid: its title id (e.g. "PPSA01547", "PPSA29660", "PPSA38500") and the version its param.json names ("01.003.001"); each
    "unknown" when it cannot be read. */
 static void sysinfo_game(int pid, char *id, size_t idcap, char *ver, size_t vcap) {
     static const char *const paths[] = { "/user/appmeta/%s/param.json", "/system_ex/app/%s/sce_sys/param.json" };

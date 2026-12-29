@@ -1,4 +1,4 @@
-// The pad in the radio wheel, after VI-Patch's rc_pad (GTA VI, PPSA38500 01.002.001). Read only.
+// The pad in the radio wheel, after VI-Patch's rc_pad (GTA VI, all regions: PPSA01547, PPSA29660, PPSA38500). Read only.
 //   radio wheel open on our station:  R2 = next entry, L2 = previous entry, R3 = next source, square / circle = quieter / louder
 //   anywhere while our music plays:   R3 (or L3) + D-pad right / left = next / previous entry, + D-pad down = pause / resume
 // "Radio wheel open" is not just the slow-motion bit (the weapon wheel sets it too): the wheel's script registers a

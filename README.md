@@ -16,7 +16,7 @@ A **custom radio station for Grand Theft Auto VI on PlayStation 5**, streaming *
 | Requirement | Minimum / Notes |
 | --- | --- |
 | **PlayStation 5** | Jailbroken PS5 with an ELF loader listening on port `9021`, **minimum firmware `14.42`** (built against `ps5-payload-dev/sdk` with 14.42 kernel support) |
-| **Game** | **Grand Theft Auto VI** (`PPSA38500`), **minimum game version `1.003`** (`01.003.000+` via live AOB signature scanner + optional `offsets.ini`) |
+| **Game** | **Grand Theft Auto VI** (**all regional Title IDs**: `PPSA01547` US/EU/Global, `PPSA29660` JP, `PPSA38500` AU/NZ), **minimum game version `1.003`** (`01.003.000+` via live AOB scan + per-Title-ID `offsets_<TITLEID>.ini`) |
 | **Overlay & Menu** | **[`ps5-mvfg`](https://github.com/Swordpdf/ps5-mvfg)** (V0.10+ / `ps5-fgng` with FM-radio bridge) for the in-game menu and now-playing overlay cards |
 | **Network** | Active internet connection with **[nanoDNS](https://github.com/drakmor/nanoDNS)** (PSN blocked while Spotify, YouTube Music, and World Radio work seamlessly via built-in Cloudflare DNS-over-HTTPS `1.1.1.1`) |
 
@@ -177,10 +177,10 @@ flowchart LR
 
 ---
 
-## GTA VI 1.003+ Offset Resolution
+## GTA VI 1.003+ Offset Resolution (All Regions)
 
-GTA VI `01.003.xxx` updates shift game RVAs compared to `01.002.001`. Vice Radio FM uses a 3-tier safety-first hook architecture (`src/vip/game_sig.c` & `src/vip/game_hook.c`):
-1. **`/data/gta6-vice-radio-fm/offsets.ini`**: Optional per-version RVA override file (see [docs/OFFSETS_1003.md](docs/OFFSETS_1003.md)).
+Vice Radio FM is **Title-ID agnostic** — it attaches directly to GTA VI's `eboot.bin` across all regions (`PPSA01547` US/EU/Global, `PPSA29660` JP, `PPSA38500` AU/NZ) and handles shifted `01.003.xxx+` RVAs using a 3-tier safety-first hook architecture (`src/vip/game_sig.c` & `src/vip/game_hook.c`):
+1. **Per-Title-ID & Version INI Profiles**: Automatically checks `/data/gta6-vice-radio-fm/offsets_<TITLEID>_<VER>.ini` (e.g. `offsets_PPSA01547_01.003.001.ini`), then `offsets_<TITLEID>.ini`, then `offsets.ini` (see [docs/OFFSETS_1003.md](docs/OFFSETS_1003.md)).
 2. **Live x86_64 AOB Signature Scanner**: Automatically scans the running game image in memory when baseline vtables differ and dynamically assembles relocated hook caves.
 3. **Zero-Corruption Safety Guard**: Verifies vtable pointers, prologue bytes, and zeroed cave padding before writing a single byte; stands down cleanly with diagnostic logs if anything mismatches.
 

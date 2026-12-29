@@ -1,4 +1,4 @@
-// The radio player: internet radio, SoundCloud and music files on a station of its own in the radio wheel (GTA VI, PPSA38500 01.002.001).
+// The radio player: Spotify, YouTube Music, World Web Radio, SoundCloud and music files in GTA VI's radio wheel (all regions, 1.003+).
 //
 // The game's own wave player plays, for one station, what sits in a ring of PCM in game memory (the technique of
 // VI-Patch's radio inject). game_hook.c puts the hook and the station into the running game; this file fills the ring
@@ -900,7 +900,12 @@ static long ri_fill(void) {
         if (p != g_pid) {
             g_pid = p; g_ring = 0; g_game_since = t;
             L(p > 0 ? "game: running (pid %d)" : "game: not running", (int)p);
-            if (p > 0) sysinfo_log(L, DATA, p);    /* the game, and the payloads started since */
+            if (p > 0) {
+                char tid[16] = "", ver[32] = "";
+                sysinfo_game(p, tid, sizeof tid, ver, sizeof ver);
+                game_set_title(tid, ver);
+                sysinfo_log(L, DATA, p);    /* the game, and the payloads started since */
+            }
         }
     }
     static double pad_at;
@@ -916,10 +921,14 @@ static long ri_fill(void) {
            no magic), a game this radio has not set up is left alone: until the module is in, or for five minutes. */
         int hold = 0;
         if (g_pid > 0 && g_mvfg && !game_station() && t - g_game_since < 300) {
+            const struct game_offsets *go = game_active_offsets();
+            uint64_t base = (go && go->base) ? go->base : BASE;
+            uint64_t ri_st = (go && go->ri_st) ? (base + go->ri_st) : RI_STATE;
+            uint64_t mvfg_rva = (go && go->mvfg_bridge) ? go->mvfg_bridge : 0xE7C5800ULL;
             uint64_t bridge = 0;
             uint32_t ours = 0;
-            rd(RI_STATE + 0x2C, &ours, 4);
-            rd(BASE + 0xE7C5800ULL, &bridge, 8);
+            rd(ri_st + 0x2C, &ours, 4);
+            rd(base + mvfg_rva, &bridge, 8);
             hold = ours != RI_MAGIC && bridge != 0x4742444d46365347ULL;
             static pid_t said;
             if (hold && said != g_pid) { said = g_pid; L("game: ps5-mvfg is still loading, the radio waits for it (five minutes at most)"); }
