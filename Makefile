@@ -50,7 +50,7 @@ PLAYER_DEPS := $(wildcard src/player/*.h src/vip/*.h) $(PAGE_H)
 
 $(PLAYER): build/smb2/.done $(PLAYER_SRCS) $(PLAYER_DEPS)
 	$(CC) $(CFLAGS) -Isrc/player -Isrc/third_party -Ibuild $(SMB_INC) -o $@ $(PLAYER_SRCS) build/smb2/*.o \
-		$(FAAD_FLAGS) $(FAAD_SRCS) $(NET_LIBS) -lkernel_sys -lSceSystemService -lpthread -lm -lkernel
+		$(FAAD_FLAGS) $(FAAD_SRCS) $(NET_LIBS) -lkernel_sys -lSceSystemService -lpthread -lkernel
 
 $(FONT_H): assets/Roboto-Medium.ttf tools/embed.py
 	$(PYTHON) tools/embed.py $< $@ g_roboto_ttf
@@ -62,7 +62,7 @@ MENU_DEPS := src/menu/qr3.h src/menu/rm_block.h src/menu/rm_cave.h src/vip/genre
              src/player/sysinfo.h src/player/mvfg_bridge.h src/player/lang.h src/player/logs.h src/player/klock.h $(FONT_H)
 
 $(MENU): src/menu/menu.c src/player/klock.c $(MENU_DEPS)
-	$(CC) $(CFLAGS) -Isrc/third_party -Ibuild -o $@ src/menu/menu.c src/player/klock.c -lkernel_sys -lSceSystemService -lpthread -lm -lkernel
+	$(CC) $(CFLAGS) -Isrc/third_party -Ibuild -o $@ src/menu/menu.c src/player/klock.c -lkernel_sys -lSceSystemService -lpthread -lkernel
 
 # Single-file release: player + menu as two threads of one process (src/one/main.c)
 $(ONE): build/smb2/.done $(PLAYER_SRCS) $(PLAYER_DEPS) src/menu/menu.c $(MENU_DEPS) src/one/main.c
@@ -72,7 +72,7 @@ $(ONE): build/smb2/.done $(PLAYER_SRCS) $(PLAYER_DEPS) src/menu/menu.c $(MENU_DE
 	$(CC) $(CFLAGS) -DRADIO_ONE -Dmain=menu_main -Isrc/third_party -Ibuild -c src/menu/menu.c -o build/one/menu.o
 	$(CC) $(CFLAGS) -DRADIO_ONE -Isrc/player -Isrc/third_party -Ibuild $(SMB_INC) -o $@ src/one/main.c build/one/player.o \
 		build/one/menu.o $(filter-out src/vip/player.c,$(PLAYER_SRCS)) build/smb2/*.o \
-		$(FAAD_FLAGS) $(FAAD_SRCS) $(NET_LIBS) -lkernel_sys -lSceSystemService -lpthread -lm -lkernel
+		$(FAAD_FLAGS) $(FAAD_SRCS) $(NET_LIBS) -lkernel_sys -lSceSystemService -lpthread -lkernel
 
 preview: build/menu-preview
 build/menu-preview: src/menu/menu.c $(MENU_DEPS)
