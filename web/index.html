@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="darkreader-lock">
-<meta name="vice-radio-version" content="1.0.0">
+<meta name="vice-radio-version" content="1.1.0">
 <title>Vice Radio FM — GTA VI PS5 Custom Radio</title>
 <style>
   :root {
@@ -1360,7 +1360,7 @@
 
   /* Logs */
   async function loadLogs() {
-    if (DEMO) { $("logView").textContent = "sys: Vice Radio FM 1.0.0 (min PS5 FW 14.42, min GTA VI 1.003)\nsys: firmware 14.42 (meets min 14.42)\nsys: game PPSA01547 version 01.003.001 (meets min 1.003)\ngame: radio hook installed\nweb: listening on port 9180"; return; }
+    if (DEMO) { $("logView").textContent = "sys: Vice Radio FM 1.1.0 (min PS5 FW 14.42, min GTA VI 1.003)\nsys: firmware 14.42 (meets min 14.42)\nsys: game PPSA01547 version 01.003.001 (meets min 1.003)\ngame: eboot.bin runtime base 0x53510000\ngame: native mixer active at 0x71000000\nweb: listening on port 9180"; return; }
     const logs = await apiGet("/api/logs").catch(() => []);
     const sel = $("logSel"); sel.innerHTML = "";
     logs.forEach(l => { const o = document.createElement("option"); o.value = l.name; o.textContent = `${l.name} (${Math.ceil(l.size/1024)} KB)`; sel.appendChild(o); });
@@ -1383,9 +1383,9 @@
       DEMO = false;
       $("demoBanner").hidden = true;
       STATE = s;
-      $("verBadge").textContent = "v" + (s.version || "1.0.0");
+      $("verBadge").textContent = "v" + (s.version || "1.1.0");
       $("nowTitle").textContent = s.now || "Nothing playing";
-      $("nowSub").textContent = s.paused ? "Paused" : s.audible ? "Playing in GTA VI" : "Waiting for GTA VI radio";
+      $("nowSub").textContent = s.paused ? "Paused" : s.audible ? "Playing in GTA VI" : s.hook ? "Hooked in GTA VI — select Vice Radio in car" : "Waiting for GTA VI radio";
       $("nowcard").classList.toggle("paused", !!s.paused || !s.audible);
       $("codecBadge").textContent = s.codec || "PCM 48kHz";
       $("offlineBadge").hidden = !s.offline;

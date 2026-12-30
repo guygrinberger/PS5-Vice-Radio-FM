@@ -99,22 +99,13 @@
 #include "shuffle.h"
 
 #define DATA RADIO_DATA
-#define BASE 0x400000ULL
-#define RI_STATE (game_active_offsets()->base + game_active_offsets()->ri_st)
-#define RI_TITLE (game_active_offsets()->base + 0xE7C6CC0ULL)
-#define RI_MAGIC 0x44415249u
-#define RI_NFR 65536u
-#define RI_BLK 0xC00u
-#define RI_HIGH (48000 * 3 / 10)        /* keep 0.3 s queued in the game, as VI-Patch's player does */
+#define RI_HIGH 12288                   /* keep ~0.25 s queued in our 16384-frame native mixer ring */
 #define CHUNK 2048
 #define PKT 512
 #define MAX_FOLDERS (RADIO_MAX_STATIONS + 4)   /* Spotify, YT Music, SoundCloud, stations, Music */
 #define MAX_TRACKS 4096
 #define OUT_HIGH 8192                   /* frames queued for the direct output, about 0.17 s */
 
-/* The state block shared with the hook (cave/radio_hook.c). clock (the hook's last tick), have (unused) and lock (the
-   hook's allocation claim) are here for the layout only; the player does not read them. */
-struct ri_st { uint64_t mallocfn, ring; uint32_t wpos, rpos, target, clock; float gain; uint32_t have, lock, ver; };
 enum { C_NONE, C_NEXT, C_PREV, C_FOLDER, C_PLAY, C_STOP, C_RELOAD, C_PREVIEW, C_SEEK };
 
 static FILE *g_log;
@@ -724,7 +715,6 @@ static int next_source(void) {
 // ---------------- the game: the ring the hook reads ----------------
 static pid_t g_pid = -1;
 static uint64_t g_ring;
-static uint32_t g_w;
 static int g_volume = 70, g_paused, g_want_folder = -1, g_want_play = -1;
 static char g_title[200], g_label[192];
 static char g_preview[600];             /* "Name=address" of a directory station that is listened to without being added */
@@ -774,7 +764,6 @@ static void opts_save(void) {
     }
 }
 
-static int g_mvfg;                      /* a ps5-mvfg process runs (seen by game_pid) */
 static double g_game_since;             /* when this game process was first seen */
 static pid_t game_pid(void) {
     int mib[3] = { CTL_KERN, KERN_PROC, KERN_PROC_PROC };
@@ -784,22 +773,15 @@ static pid_t game_pid(void) {
     unsigned char *buf = malloc(size);
     if (!buf) return -1;
     pid_t pid = -1;
-    g_mvfg = 0;
     if (sysctl(mib, 3, buf, &size, NULL, 0) == 0) {
         size_t stride = (size_t)((const struct kinfo_proc *)buf)->ki_structsize;
         for (size_t at = 0; stride && at + stride <= size; at += stride) {
             const struct kinfo_proc *p = (const struct kinfo_proc *)(buf + at);
-            if (pid < 0 && strncmp(p->ki_comm, "eboot.bin", COMMLEN) == 0) pid = p->ki_pid;
-            if (strstr(p->ki_comm, "mvfg")) g_mvfg = 1;
+            if (pid < 0 && strncmp(p->ki_comm, "eboot.bin", COMMLEN) == 0) { pid = p->ki_pid; break; }
         }
     }
     free(buf);
     return pid;
-}
-static int rd(uint64_t a, void *o, size_t n) { return g_pid > 0 && kx_mdbg_copyout(g_pid, (intptr_t)a, o, n) == 0; }
-/* The debugger copy first; where it refuses (writes into the game, on this firmware), the kernel's process copy. */
-static int wr(uint64_t a, const void *i, size_t n) {
-    return g_pid > 0 && (kx_mdbg_copyin(g_pid, i, (intptr_t)a, n) == 0 || kx_proc_copyin(g_pid, i, (intptr_t)a, n) == 0);
 }
 
 static int g_on_foot, g_heard = -1;     /* from the game, four times a second */
@@ -807,7 +789,7 @@ static void net_warn(void);
 static int g_room;                      /* on foot, and a radio that is not the car just left plays our station */
 static int g_pad_event;                 /* PAD_* waiting for poll_cmd */
 /* Silent while the player is on foot: the game keeps a parked car's radio audible, here it stops. */
-static void put_gain(void) { float g = g_on_foot && !g_room ? 0.0f : (float)g_volume / 100.0f / 32768.0f; if (g_ring) wr(RI_STATE + 0x20, &g, 4); }
+static void put_gain(void) { float g = g_on_foot && !g_room ? 0.0f : (float)g_volume / 100.0f / 32768.0f; game_ring_gain(g); }
 
 /* On foot our station is heard while the game plays it for a radio nearby. With "keep playing" that is all. With
    "pause when getting out" the music waits until a radio starts our station while the player is on foot: switching
@@ -833,7 +815,7 @@ static void room_tick(double t, int got_out) {
         if (g_ring) put_gain();
     }
 }
-static void put_label(void) { if (g_ring) wr(RI_TITLE, g_label, strlen(g_label) + 1); }
+static void put_label(void) { (void)0; }
 
 /* The picture the wheel shows for our station: a track's cover, a station's own file <data>/icons/<name>.jpg or
    .png, else a plain tile. */
@@ -892,7 +874,7 @@ static void send_note(void) {
 
 /* Frames queued in the game, -1 while there is no ring (the hook not in yet, or no game). */
 static long ri_fill(void) {
-    static double pid_at, label_at, tick_at;
+    static double pid_at, tick_at;
     double t = now_s();
     if (t - pid_at > 3.0) {
         pid_at = t;
@@ -916,24 +898,10 @@ static long ri_fill(void) {
     }
     if (t - tick_at > 0.25) {                     /* the hook and the station, once the game is ready */
         tick_at = t;
-        /* ps5-mvfg loads its module into the same free code this radio uses, minutes after the game started, and gives
-           up when the place is taken. So while an mvfg process runs and its module is not in yet (its bridge block has
-           no magic), a game this radio has not set up is left alone: until the module is in, or for five minutes. */
-        int hold = 0;
-        if (g_pid > 0 && g_mvfg && !game_station() && t - g_game_since < 300) {
-            const struct game_offsets *go = game_active_offsets();
-            uint64_t base = (go && go->base) ? go->base : BASE;
-            uint64_t ri_st = (go && go->ri_st) ? (base + go->ri_st) : RI_STATE;
-            uint64_t mvfg_rva = (go && go->mvfg_bridge) ? go->mvfg_bridge : 0xE7C5800ULL;
-            uint64_t bridge = 0;
-            uint32_t ours = 0;
-            rd(ri_st + 0x2C, &ours, 4);
-            rd(base + mvfg_rva, &bridge, 8);
-            hold = ours != RI_MAGIC && bridge != 0x4742444d46365347ULL;
-            static pid_t said;
-            if (hold && said != g_pid) { said = g_pid; L("game: ps5-mvfg is still loading, the radio waits for it (five minutes at most)"); }
-        }
-        if (hold) return -1;
+        /* Wait briefly (8 s) after GTA VI launches so its radio manager & ViceFX/FGNG initialize cleanly.
+           Our remote-mmap native mixer allocates its own 256 KiB block outside the game image, so there is
+           zero conflict with ViceFX, FGNG, or VI-Patch — no 5-minute stall required. */
+        if (g_pid > 0 && !game_station() && t - g_game_since < 8.0) return -1;
         net_warn();
         game_tick(g_pid, t);
         game_label(g_label, g_room ? -1 : sources_count(), g_room ? -1 : g_volume, player_lang());   /* a room's radio: the label alone */
@@ -952,32 +920,23 @@ static long ri_fill(void) {
         room_tick(t, 0);
         if (g_note_pending && (g_heard == 1 || g_room || (g_direct && g_on_foot)) && !g_paused) send_note();
     }
-    struct ri_st st;
-    if (!rd(RI_STATE, &st, sizeof st) || st.ver != RI_MAGIC || !st.ring) { g_ring = 0; return -1; }
-    if (st.ring != g_ring) {                      /* new ring (game start): continue where the hook reads */
-        g_ring = st.ring;
-        g_w = st.rpos;
-        wr(RI_STATE + 0x10, &g_w, 4);
+    long q = game_ring_fill();
+    if (q < 0) { g_ring = 0; return -1; }
+    if (!g_ring) {
+        g_ring = 1;
         put_gain();
-        put_label();
-        L("ring %llx, read pos %u, target %x", (unsigned long long)st.ring, st.rpos, st.target);
+        L("game: native audio ring connected (queued %ld frames)", q);
     }
-    if (t - label_at > 60) { label_at = t; put_label(); }   /* the game clears the text now and then */
-    uint32_t q = g_w - st.rpos;
-    if (q > RI_NFR) { g_w = st.rpos; wr(RI_STATE + 0x10, &g_w, 4); q = 0; }
-    return (long)q;
+    return q;
 }
 static void ri_write(const int16_t *frames, uint32_t n) {
     if (!g_ring) return;
-    while (n) {
-        uint32_t at = g_w & (RI_NFR - 1), k = RI_NFR - at < n ? RI_NFR - at : n;
-        if (!wr(g_ring + RI_BLK + (uint64_t)at * 4, frames, (size_t)k * 4)) { L("ring write failed"); g_ring = 0; return; }
-        g_w += k; frames += k * 2; n -= k;
-    }
-    wr(RI_STATE + 0x10, &g_w, 4);
+    game_ring_write(frames, n);
 }
-/* Drop what is still queued. Only with a ring: without one the state block may belong to another game. */
-static void ri_flush(void) { static uint32_t n; if (!g_ring) return; n++; wr(RI_STATE + 0x40, &n, 4); }
+static void ri_flush(void) {
+    if (!g_ring) return;
+    game_ring_flush();
+}
 
 /* Asks for favourite i: its folder in g_want_folder or, when it is the current one, its entry in g_want_play. */
 static int fav_goto(int i) {
@@ -1166,7 +1125,8 @@ static int do_cmd(const char *c, struct sockaddr_in *from, socklen_t fl) {
     else if (!strncmp(c, "extra", 5)) {
         long rem = g_sleep_until > 0 ? (long)(g_sleep_until - time(NULL)) : 0;
         if (rem < 0) rem = 0;
-        m = snprintf(a, sizeof a, "%s %d %ld %d %s", dsp_eq_name(g_eq), g_xfade, rem, g_endless, g_codec[0] ? g_codec : "PCM");
+        m = snprintf(a, sizeof a, "%s %d %ld %d %s|hook=%d", dsp_eq_name(g_eq), g_xfade, rem, g_endless,
+                     g_codec[0] ? g_codec : "PCM", game_hook_active());
     } else if (!strcmp(c, "qlist")) {
         for (int i = 0; i < g_nq && m < (int)sizeof a - 300; i++) {
             char nm[256];

@@ -5,6 +5,8 @@
 #include <sys/mman.h>
 #include <sys/time.h>
 #include "../player/klock.h"
+#include "game_hook.h"
+#include "game_sig.h"
 #include "out_block.h"
 #include "out_cave.h"
 #include "foot_audio.h"
@@ -60,6 +62,8 @@ int foot_audio_ready(pid_t pid) {
     long long now = now_ms();
     if (pid != g_pid) { g_pid = pid; g_s = 0; g_tries = 0; g_retry = 0; g_on = 0; g_said = 0; g_noport = 0; }
     if (g_pid <= 0) return 0;
+    const struct game_offsets *go = game_active_offsets();
+    if (go && (go->base != BASE || go->scanned > 0)) return -1;
     if (g_s < 0) return -1;
     if (now < g_retry || !rd(OB, &B, sizeof B)) return 0;
     if (B.magic == OB_MAGIC && B.ring) {           /* the thread runs, perhaps started by an earlier copy of this payload */

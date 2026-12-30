@@ -38,9 +38,26 @@ int main(void) {
     assert(val == 0x964u);
     assert(game_sig_scan_buf(code, sizeof code, 0x100000ULL, "48 8B 05 ?? ?? ?? ??", SIG_MATCH, 0, 0, 0, &val) == 1);
     assert(val == 0x100010ULL);
-    /* Duplicate match returns -1 */
+    /* Duplicate SIG_MATCH (conflicting RVAs) returns -1 */
     memcpy(code + 40, insn, 7);
     assert(game_sig_scan_buf(code, sizeof code, 0x100000ULL, "48 8B 05 ?? ?? ?? ??", SIG_MATCH, 0, 0, 0, &val) == -1);
+
+    /* Identical RIP twins (e.g. inlined audio_engine tick) resolve cleanly to the shared target */
+    uint8_t twins[48];
+    memset(twins, 0x90, sizeof twins);
+    /* Twin 1 at RVA 0x100000: 48 8B 0D 20 00 00 00 -> target = 0x100027 */
+    /* Twin 2 at RVA 0x100010: 48 8B 0D 10 00 00 00 -> target = 0x100027 (same!) */
+    uint8_t t1[] = { 0x48, 0x8B, 0x0D, 0x20, 0x00, 0x00, 0x00 };
+    uint8_t t2[] = { 0x48, 0x8B, 0x0D, 0x10, 0x00, 0x00, 0x00 };
+    memcpy(twins + 0,  t1, 7);
+    memcpy(twins + 16, t2, 7);
+    assert(game_sig_scan_buf(twins, sizeof twins, 0x100000ULL, "48 8B 0D ?? ?? ?? ??", SIG_RIP, 3, 7, 0, &val) == 1);
+    assert(val == 0x100027ULL);
+
+    /* New mixer/pad/text_store INI keys */
+    game_sig_defaults(&o);
+    assert(game_sig_parse_ini("mixer=0xDD50000\naudio_engine=0xE7C0000\npad0=0xE070000\nts_count=0xE770000\n", &o) == 4);
+    assert(o.mixer_rva == 0xDD50000ULL && o.engine_rva == 0xE7C0000ULL && o.pad0_rva == 0xE070000ULL && o.ts_count == 0xE770000ULL);
 
     /* Dynamic cave assemblers MUST match the checked-in baseline caves byte-for-byte */
     uint8_t txt_cave[42], txt_jmp[5];

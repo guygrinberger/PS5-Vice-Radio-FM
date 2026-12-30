@@ -1,29 +1,32 @@
 # GTA VI `1.003+` Offset Resolution & `offsets.ini` Guide (All Regions)
 
-GTA VI game patches (`01.003.000`, `01.003.001`, and newer) and regional releases (**`PPSA01547`** US/EU/Global, **`PPSA29660`** JP, **`PPSA38500`** AU/NZ) can shift code and data RVAs relative to `0x400000`. **PS5 Vice Radio FM** does **not** lock to a single Title ID — it attaches to the running `eboot.bin` process and adapts safely without crashing or corrupting memory.
+GTA VI game patches (`01.003.000`, `01.003.001`, and newer), regional releases (**`PPSA01547`** US/EU/Global, **`PPSA29660`** JP, **`PPSA38500`** AU/NZ), and **PS5 firmware `14.42` ASLR** shift both the `eboot.bin` load base and code/data RVAs. **PS5 Vice Radio FM v1.1.0+** does **not** lock to `0x400000` or a single Title ID — it resolves the live ASLR `eboot.bin` base and adapts safely without crashing or colliding with **ViceFX** / **`ps5-mvfg`**.
 
 ---
 
-## How Automatic Resolution Works
+## How Automatic Resolution Works (`v1.1.0+`)
 
-When Vice Radio FM attaches to GTA VI (`eboot.bin`), `player.c` reads the console's running Title ID & game version via `sceKernelGetAppInfo()`, and `game_hook.c` + `game_sig.c` execute three steps:
+When Vice Radio FM attaches to GTA VI (`eboot.bin`), `player.c` reads the console's running Title ID & game version via `sceKernelGetAppInfo()`, and `game_hook.c` + `game_sig.c` execute four steps:
 
-1. **Check Per-Title-ID / Per-Version INI Profiles** under `/data/gta6-vice-radio-fm/` in order:
+1. **Resolve Live ASLR `eboot.bin` Base**:
+   - Calls `kernel_dynlib_handle(pid, "eboot.bin", &h)` → `kernel_dynlib_mapbase_addr(pid, h)` (with `handle=0` fallback) so firmware `14.10` / `14.42+` randomized load bases (e.g. `0x0f108000`, `0x53510000`) are discovered automatically on every game launch.
+2. **Check Optional Per-Title-ID / Per-Version INI Profiles** under `/data/gta6-vice-radio-fm/` in order:
    - `offsets_<TITLEID>_<VER>.ini` (e.g. `offsets_PPSA01547_01.003.001.ini`)
    - `offsets_<TITLEID>.ini` (e.g. `offsets_PPSA01547.ini`)
    - `offsets.ini` (generic fallback)
-2. **Validate Baseline Vtable & Live AOB Scan**:
-   - The player reads the expected audio wave-player vtable pointer and text-object vtable pointer.
-   - If the live game binary differs from baseline (such as on GTA VI `01.003.xxx`), Vice Radio FM automatically runs a live **x86_64 AOB signature scan** across the executable image in 256 KiB chunks via `kx_mdbg_copyout`, resolving:
-     - `radio_obj` (global radio manager pointer)
-     - `o_list`, `o_count`, `o_wheel`, `o_changed`, `o_veh`, `o_cur` (radio manager struct offsets)
-     - `st_asset` (station asset descriptor offset)
+3. **Live 24-Symbol x86_64 AOB Scan** (bypasses `.text` XOM via kernel DMAP page-table read):
+   - Scans GTA VI's executable image from the resolved ASLR base in 256 KiB chunks, resolving:
+     - `radio_mgr`, `o_list`, `o_count`, `o_wheel`, `o_changed`, `o_veh`, `o_cur`, `st_asset`
+     - `wave_player_vtable` (`ri_vt`), `wp_sound_id`, `mixer`, `mixer_pool`, `audio_engine`, `engine_tick`
+     - `ts_count`, `ts_bitmap`, `ts_pool`, `ts_stride`, `txt_class` (`text_store` Swiss table)
+     - `pad0`, `pad_held`, `ro_callbacks`, `rw_cb_vt` (native DualSense controls & Radio Wheel callbacks)
      - `trk_site` (`station_current_track`)
-     - `txt_class` (station text object vtable)
-   - Dynamic cave assemblers (`game_sig_build_txt_cave` and `game_sig_build_trk_cave`) assemble relocated x86_64 hook stubs on the fly for the resolved RVAs.
-3. **Strict Pre-Patch Safety Verification**:
-   - Before writing a single byte to game memory, the hook checks that the audio vtable slot points to the expected `GenerateFrame` function, that prologue bytes match, and that target code cave bytes are zeroed padding (`0x00`).
-   - If a future GTA VI update changes function prologues or audio hook RVAs beyond automatic scan, Vice Radio FM logs the exact mismatch to `player.log` and stands down cleanly rather than crashing the game.
+4. **Zero-Collision Remote-`mmap` Mixer & Data-Only Wheel Text**:
+   - Maps a private 256 KiB RWX block outside GTA VI's image (`0x71000000+`) using a tiny remote `mmap` bootstrap, places the freestanding 48 kHz stereo mixer + 16,384-frame PCM ring buffer (64 KiB) there, and hooks only the single `wave_player` vtable `GenerateFrame` slot.
+   - Station and song text on the Radio Wheel is updated purely in GTA VI's `text_store` data table — **zero `.text` code caves** and clean coexistence with **ViceFX** / **`ps5-mvfg`**.
+
+> **Note on `L1 + R1 + Right` Overlay with ViceFX / `ps5-fgng`:**
+> The `L1 + R1 + Right` in-game overlay requires a `ps5-mvfg` build containing the `fmradio.inc` shared bridge (`magic 0x4742444d46365347`). ViceFX and stock `ps5-fgng` do not include `fmradio.inc`, so the overlay thread stands down cleanly (`menu stays closed`). Everything else — car radio audio, Radio Wheel station/track text, PS5 song toast notifications with album art, native DualSense controls (`R3 + D-Pad` & Radio Wheel `L2`/`R2`/`R3`/`□`/`○`), and the full phone Web UI (`http://<PS5-IP>:9180`) — works natively on `01.003.001` alongside ViceFX.
 
 ---
 

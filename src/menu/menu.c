@@ -2555,10 +2555,16 @@ int main(void) {
             if (p != g_pid) {
                 g_pid = p; have = 0; g_held_for[0] = g_held_for[1] = 0; open = want = 0; g_thr = 0; g_thr_tries = 0; g_thr_retry = 0; fails = 0; told = 0; g_t.on = g_t.pending = 0;
                 say(p > 0 ? "game found (pid %d)" : "no game", (int)p);
-                if (p > 0) {                            /* for a report: which game and version the menu attached to */
+                if (p > 0) {                            /* resolve real ASLR eboot.bin base on FW 14.xx+ */
+                    uint32_t eh = 0;
+                    intptr_t mb = 0;
+                    if (kx_dynlib_handle(p, "eboot.bin", &eh) == 0) mb = kx_dynlib_mapbase_addr(p, eh);
+                    if (!mb) mb = kx_dynlib_mapbase_addr(p, 0);
+                    uint64_t gbase = (mb > 0x10000) ? (uint64_t)mb : BASE;
+                    bridge = gbase + MVFG_BRIDGE_OFF;
                     char id[16], ver[32];
                     sysinfo_game(p, id, sizeof id, ver, sizeof ver);
-                    say("sys: " RADIO_NAME " menu " RADIO_VERSION ", game %s version %s", id, ver);
+                    say("sys: " RADIO_NAME " menu " RADIO_VERSION ", game %s version %s (base 0x%llx)", id, ver, (unsigned long long)gbase);
                 }
             }
             FILE *o = fopen(RADIO_DATA "/menu.pid", "r");   /* a newer copy took over: end */

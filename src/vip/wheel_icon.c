@@ -118,7 +118,7 @@ static uint64_t icon_key(int *bad) {
     uint16_t cnt = 0;
     uint32_t wheel = 0;
     *bad = 0;
-    if (ro_rva != RADIO_OBJ) return 0; /* icon hooks require baseline UI texture RVAs; skip cleanly on shifted builds */
+    if (base != BASE || ro_rva != RADIO_OBJ || o->scanned > 0) return 0; /* icon hooks require baseline 01.002.001 RVAs; skip cleanly on ASLR / 1.003+ */
     if (!rd(base + ro_rva, &obj, 8) || !obj || !rd(obj + 0x8, &tab, 8) || !tab || !rd(obj + 0x10, &cnt, 2)) return 0;
     for (int i = 0; i < cnt && i < 64; i++) {
         uint32_t h = 0;

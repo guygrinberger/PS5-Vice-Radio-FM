@@ -15,9 +15,9 @@ A **custom radio station for Grand Theft Auto VI on PlayStation 5**, streaming *
 
 | Requirement | Minimum / Notes |
 | --- | --- |
-| **PlayStation 5** | Jailbroken PS5 with an ELF loader listening on port `9021`, **minimum firmware `14.42`** (built against `ps5-payload-dev/sdk` with 14.42 kernel support) |
-| **Game** | **Grand Theft Auto VI** (**all regional Title IDs**: `PPSA01547` US/EU/Global, `PPSA29660` JP, `PPSA38500` AU/NZ), **minimum game version `1.003`** (`01.003.000+` via live AOB scan + per-Title-ID `offsets_<TITLEID>.ini`) |
-| **Overlay & Menu** | **[`ps5-mvfg`](https://github.com/Swordpdf/ps5-mvfg)** (V0.10+ / `ps5-fgng` with FM-radio bridge) for the in-game menu and now-playing overlay cards |
+| **PlayStation 5** | Jailbroken PS5 with an ELF loader listening on port `9021`, **minimum firmware `14.42`** (built against `ps5-payload-dev/sdk` with 14.42 kernel support & live ASLR base detection) |
+| **Game** | **Grand Theft Auto VI** (**all regional Title IDs**: `PPSA01547` US/EU/Global, `PPSA29660` JP, `PPSA38500` AU/NZ), **minimum game version `1.003`** (`01.003.000+` via live 24-symbol AOB scan + zero-collision remote-`mmap` native mixer) |
+| **Overlay & Menu** | Optional **[`ps5-mvfg`](https://github.com/Swordpdf/ps5-mvfg)** with the `fmradio.inc` shared bridge for the in-game `L1 + R1 + Right` overlay. **ViceFX / standard `ps5-fgng` coexistence:** Vice Radio FM v1.1.0 runs cleanly alongside ViceFX with zero memory conflicts — car radio audio, live Radio Wheel station/song text, PS5 toast notifications with album art, native DualSense controls (`R3 + D-Pad` & Radio Wheel `L2`/`R2`/`R3`/`□`/`○`), and the full phone Web UI (`http://<PS5-IP>:9180`) all work without `fmradio.inc`. |
 | **Network** | Active internet connection with **[nanoDNS](https://github.com/drakmor/nanoDNS)** (PSN blocked while Spotify, YouTube Music, and World Radio work seamlessly via built-in Cloudflare DNS-over-HTTPS `1.1.1.1`) |
 
 ---
@@ -177,12 +177,12 @@ flowchart LR
 
 ---
 
-## GTA VI 1.003+ Offset Resolution (All Regions)
+## GTA VI 1.003+ Offset Resolution & PS5 14.42 ASLR (All Regions)
 
-Vice Radio FM is **Title-ID agnostic** — it attaches directly to GTA VI's `eboot.bin` across all regions (`PPSA01547` US/EU/Global, `PPSA29660` JP, `PPSA38500` AU/NZ) and handles shifted `01.003.xxx+` RVAs using a 3-tier safety-first hook architecture (`src/vip/game_sig.c` & `src/vip/game_hook.c`):
-1. **Per-Title-ID & Version INI Profiles**: Automatically checks `/data/gta6-vice-radio-fm/offsets_<TITLEID>_<VER>.ini` (e.g. `offsets_PPSA01547_01.003.001.ini`), then `offsets_<TITLEID>.ini`, then `offsets.ini` (see [docs/OFFSETS_1003.md](docs/OFFSETS_1003.md)).
-2. **Live x86_64 AOB Signature Scanner**: Automatically scans the running game image in memory when baseline vtables differ and dynamically assembles relocated hook caves.
-3. **Zero-Corruption Safety Guard**: Verifies vtable pointers, prologue bytes, and zeroed cave padding before writing a single byte; stands down cleanly with diagnostic logs if anything mismatches.
+Vice Radio FM is **Title-ID agnostic** and **ASLR-aware** — it attaches directly to GTA VI's `eboot.bin` across all regions (`PPSA01547` US/EU/Global, `PPSA29660` JP, `PPSA38500` AU/NZ) and handles both PS5 FW `14.42` randomized `eboot.bin` load bases and shifted `01.003.xxx+` RVAs (`src/vip/game_sig.c` & `src/vip/game_hook.c`):
+1. **Live ASLR Base Detection (`eboot.bin`)**: Queries `kernel_dynlib_handle("eboot.bin")` + `kernel_dynlib_mapbase_addr()` instead of hardcoding `0x400000`, so GTA VI hooks work reliably on PS5 firmware `14.10` / `14.42+`.
+2. **24-Symbol Live x86_64 AOB Scanner + Optional `offsets_<TITLEID>_<VER>.ini`**: Automatically resolves `radio_mgr`, `wave_player`, `mixer`, `audio_engine`, `text_store`, `pad0`, and callback vtables in memory (and honors optional `/data/gta6-vice-radio-fm/offsets_<TITLEID>_<VER>.ini` → `offsets_<TITLEID>.ini` → `offsets.ini` overrides — see [docs/OFFSETS_1003.md](docs/OFFSETS_1003.md)).
+3. **Zero-Collision Remote-`mmap` Native Mixer & Data-Only Wheel Text**: Allocates a private 256 KiB RWX block outside GTA VI's image (`0x71000000+`) for the freestanding 48 kHz stereo mixer and ring buffer, and updates Radio Wheel station/track strings purely via GTA VI's `text_store` Swiss hash table — zero `.text` code caves and clean coexistence with **ViceFX** and **`ps5-mvfg`**.
 
 ---
 
@@ -219,7 +219,7 @@ Licensed under the **GNU General Public License v3.0 or later ([GPL-3.0-or-later
 
 Built with gratitude on top of the PS5 homebrew community's open-source work:
 - **[corgan2222/PS5-Free-Radio-FM](https://github.com/corgan2222/PS5-Free-Radio-FM)** (GPL-3.0-or-later) — Core PS5 player architecture, `ps5-mvfg` menu renderer, web server, SoundCloud/Jellyfin/DLNA/SMB support, and GTA VI radio hook foundation.
-- **[ZackBeal/radio305-ps5](https://github.com/ZackBeal/radio305-ps5)** (GPL-3.0) — GTA VI live AOB radio signature patterns.
+- **[ZackBeal/radio305-ps5](https://github.com/ZackBeal/radio305-ps5)** (GPL-3.0-or-later) — GTA VI live AOB radio signature patterns, freestanding remote-`mmap` stereo mixer, and `text_store` Swiss-table design.
 - **[Swordpdf/ps5-mvfg](https://github.com/Swordpdf/ps5-mvfg)** — In-game 4K tile overlay bridge.
 - **[ps5-payload-dev/sdk](https://github.com/ps5-payload-dev/sdk)** — Open-source PS5 Payload SDK (including 14.42 support).
 - **[drakmor/nanoDNS](https://github.com/drakmor/nanoDNS)** — PSN-blocking DNS for jailbroken PS5s.

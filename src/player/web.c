@@ -212,11 +212,14 @@ static size_t state_json(char *out, size_t cap) {
     int notify = 1, fvol = 40, shuffle = 0;
     if (ctl("opts", op, sizeof op) > 0) sscanf(op, "%7s %d %d %d", foot, &notify, &fvol, &shuffle);
     char ex[160] = "", eq[16] = "flat", codec[48] = "";
-    int xfade = 0, sleep_s = 0, endless = 1;
+    int xfade = 0, sleep_s = 0, endless = 1, hook_on = 0;
     if (ctl("extra", ex, sizeof ex) > 0) {
         int off2 = 0;
-        if (sscanf(ex, "%15s %d %d %d %n", eq, &xfade, &sleep_s, &endless, &off2) >= 4 && off2 > 0)
+        if (sscanf(ex, "%15s %d %d %d %n", eq, &xfade, &sleep_s, &endless, &off2) >= 4 && off2 > 0) {
             snprintf(codec, sizeof codec, "%.*s", (int)strcspn(ex + off2, "|\r\n"), ex + off2);
+            const char *hk = strstr(ex + off2, "|hook=");
+            if (hk) hook_on = atoi(hk + 6) != 0;
+        }
     }
     int sp_tracks = 0, ytm_tracks = 0;
     snprintf(path, sizeof path, "%s/spotify.list", g_dir);
@@ -236,9 +239,9 @@ static size_t state_json(char *out, size_t cap) {
     o = web_json_str(out, o, cap, eq);
     o += (size_t)snprintf(out + o, cap - o, ",\"xfade\":%d,\"sleep\":%d,\"endless\":%s,\"codec\":", xfade, sleep_s, endless ? "true" : "false");
     o = web_json_str(out, o, cap, codec);
-    o += (size_t)snprintf(out + o, cap - o, ",\"sp_tracks\":%d,\"ytm_tracks\":%d,\"folder\":%d,\"pos\":%d,\"tracks\":%d,\"elapsed\":%d,\"dur\":%d,\"audible\":%s,\"offline\":%s,\"foot\":\"%s\",\"notify\":%s,\"fvol\":%d,\"shuffle\":%s,\"music\":%d,\"mtracks\":%d,\"mlocal\":[%d,%d],\"infavs\":%s,\"stations\":[",
+    o += (size_t)snprintf(out + o, cap - o, ",\"sp_tracks\":%d,\"ytm_tracks\":%d,\"folder\":%d,\"pos\":%d,\"tracks\":%d,\"elapsed\":%d,\"dur\":%d,\"audible\":%s,\"offline\":%s,\"foot\":\"%s\",\"notify\":%s,\"fvol\":%d,\"shuffle\":%s,\"music\":%d,\"mtracks\":%d,\"mlocal\":[%d,%d],\"infavs\":%s,\"hook\":%s,\"stations\":[",
                           sp_tracks, ytm_tracks, folder, pos - 1, tracks, elapsed, dur, audible ? "true" : "false", offline ? "true" : "false", !strcmp(foot, "play") ? "play" : "pause",
-                          notify ? "true" : "false", fvol, shuffle ? "true" : "false", music, mtracks, local[0], local[1], infavs ? "true" : "false");
+                          notify ? "true" : "false", fvol, shuffle ? "true" : "false", music, mtracks, local[0], local[1], infavs ? "true" : "false", hook_on ? "true" : "false");
     snprintf(path, sizeof path, "%s/stations.txt", g_dir);
     int n = 0;
     if ((f = fopen(path, "r"))) {

@@ -17,9 +17,12 @@ int kx_mdbg_copyin(pid_t pid, const void *buf, intptr_t addr, size_t len);
 int kx_proc_copyout(pid_t pid, intptr_t addr, void *buf, size_t len);
 int kx_proc_copyin(pid_t pid, const void *buf, intptr_t addr, size_t len);
 int kx_get_vmem_protection(pid_t pid, intptr_t addr, size_t len);
+int kx_set_vmem_protection(pid_t pid, intptr_t addr, size_t len, int prot);
 int kx_mprotect(pid_t pid, intptr_t addr, size_t len, int prot);
 int kx_dynlib_handle(pid_t pid, const char *basename, uint32_t *handle);
 intptr_t kx_dynlib_dlsym(pid_t pid, uint32_t handle, const char *sym);
+intptr_t kx_dynlib_resolve(pid_t pid, uint32_t handle, const char *nid);
+intptr_t kx_dynlib_mapbase_addr(pid_t pid, uint32_t handle);
 void *kx_dlopen(const char *name, int flags);
 uint32_t kx_get_fw_version(void);
 /* Takes the mutex for good: called right before the process ends, so that no other thread is inside an SDK call
