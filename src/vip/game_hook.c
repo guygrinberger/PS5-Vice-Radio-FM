@@ -612,9 +612,10 @@ int game_heard(int *on_foot) {
 }
 
 int game_room(void) {
-    uint64_t obj = 0, w[16], st = 0;
+    uint64_t obj = 0, veh = 0, w[16], st = 0;
     int n = 0;
     if (g_pid <= 0 || !g_station || !rd(g_off.base + g_off.radio_obj, &obj, 8) || !obj) return -1;
+    if (rd(obj + g_off.o_veh, &veh, 8) && veh != 0) return 0; /* in vehicle: room radios only matter on foot */
     if (g_off.scanned > 0) return game_mixer_playing() ? 1 : 0;
     if (!rd(obj + g_off.o_room, w, sizeof w)) return -1;
     for (int k = 0; k < 16; k += 2)

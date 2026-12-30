@@ -166,7 +166,7 @@ static int g_hist_folder = -1;          /* what played before, for prev while sh
 /* Up Next Queue (up to 32 tracks) and Play History (last 50 entries) */
 #define QUEUE_MAX 32
 #define PLAYHIST_MAX 50
-static char g_queue[QUEUE_MAX][768];
+static char g_queue[QUEUE_MAX][1024];
 static int g_nq;
 static char g_playhist[PLAYHIST_MAX][256];
 static int g_nplayhist;
@@ -716,8 +716,9 @@ static int next_source(void) {
 static pid_t g_pid = -1;
 static uint64_t g_ring;
 static int g_volume = 70, g_paused, g_want_folder = -1, g_want_play = -1;
+static int g_reload_f = -1, g_reload_k = -1;
 static char g_title[200], g_label[192];
-static char g_preview[600];             /* "Name=address" of a directory station that is listened to without being added */
+static char g_preview[1024];            /* "Name=address" of a directory station or search track played immediately */
 static uint64_t g_played;               /* frames of the current entry handed to the game */
 static int g_dur_s, g_open_failed;      /* its length in seconds (0: a station, or unknown); the last open failed */
 static int g_can_seek;                  /* what plays can be opened at another position */
@@ -1038,7 +1039,13 @@ static int do_cmd(const char *c, struct sockaddr_in *from, socklen_t fl) {
     if (!strncmp(c, "stop", 4)) return C_STOP;
     if (!strncmp(c, "pause", 5)) { g_paused = 1; L("ctl: pause"); return C_NONE; }
     if (!strncmp(c, "resume", 6)) { g_paused = 0; L("ctl: resume"); return C_NONE; }
-    if (!strncmp(c, "rescan", 6)) return C_RELOAD;
+    if (!strncmp(c, "rescan", 6)) {
+        int rf = -1, rk = -1;
+        if (sscanf(c + 6, " %d %d", &rf, &rk) == 2 && rf >= 0 && rk >= 0) {
+            g_reload_f = rf; g_reload_k = rk; g_paused = 0;
+        }
+        return C_RELOAD;
+    }
     if (!strcmp(c, "pic")) { if (g_pic_entry[0]) set_pic(g_pic_entry); return C_NONE; }   /* the web page stored a picture */
     if (!strncmp(c, "foot ", 5)) { g_foot_pause = !strncmp(c + 5, "pause", 5); opts_save(); L("ctl: %s", c); return C_NONE; }
     if (!strncmp(c, "notify ", 7)) { g_notify = !strncmp(c + 7, "on", 2); opts_save(); L("ctl: %s", c); return C_NONE; }
@@ -1227,7 +1234,7 @@ static int do_cmd(const char *c, struct sockaddr_in *from, socklen_t fl) {
     return C_NONE;
 }
 static int poll_cmd(void) {
-    char c[512];
+    char c[1024];
     struct sockaddr_in from;
     socklen_t fl = sizeof from;
     ssize_t n;
@@ -1761,7 +1768,20 @@ int main(void) {
     if (!g_nt) { L("ready: open http://<PS5-IP>:%d to add Spotify, YouTube Music, or World Radio", RADIO_WEB_PORT); }
 
     for (int fails = 0;;) {
-        if (!g_nt && !g_preview[0] && !g_nq) { int c = poll_cmd(); if (c == C_STOP) break; if (c == C_RELOAD) load_list(); usleep(200000); continue; }
+        if (!g_nt && !g_preview[0] && !g_nq) {
+            int c = poll_cmd();
+            if (c == C_STOP) break;
+            if (c == C_RELOAD) {
+                load_list();
+                if (g_reload_f >= 0 && g_reload_f < g_nf && g_f[g_reload_f].n > 0) {
+                    g_fcur = g_reload_f;
+                    g_f[g_fcur].pos = (g_reload_k >= 0 && g_reload_k < g_f[g_fcur].n) ? g_reload_k : 0;
+                    g_in_favs = 0; g_scope_kind = -1;
+                }
+                g_reload_f = g_reload_k = -1;
+            }
+            usleep(200000); continue;
+        }
         if (!g_preview[0] && g_nq > 0) {
             snprintf(g_preview, sizeof g_preview, "%s", g_queue[0]);
             memmove(g_queue, g_queue + 1, (size_t)(--g_nq) * sizeof *g_queue);
@@ -1775,7 +1795,16 @@ int main(void) {
         if (c == C_PREVIEW) continue;
         if (pv) { g_preview[0] = 0; if (c == C_NONE) continue; }
         if (c == C_STOP) break;
-        if (c == C_RELOAD) { load_list(); continue; }
+        if (c == C_RELOAD) {
+            load_list();
+            if (g_reload_f >= 0 && g_reload_f < g_nf && g_f[g_reload_f].n > 0) {
+                g_fcur = g_reload_f;
+                g_f[g_fcur].pos = (g_reload_k >= 0 && g_reload_k < g_f[g_fcur].n) ? g_reload_k : 0;
+                g_in_favs = 0; g_scope_kind = -1;
+            }
+            g_reload_f = g_reload_k = -1;
+            continue;
+        }
         if (c == C_FOLDER && g_want_folder >= 0) {
             g_fcur = g_want_folder;
             g_want_folder = -1;

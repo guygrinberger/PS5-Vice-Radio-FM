@@ -9,6 +9,7 @@
 #include <unistd.h>
 #include "ytmusic.h"
 #ifndef YTM_NO_NET
+#include <pthread.h>
 #include "audio_stream.h"
 #endif
 
@@ -298,7 +299,7 @@ int ytm_parse_tracks_json(const char *json, struct ytm_track *rows, int max) {
                 for (int hops = 0; hops < 4 && fnxt && fnxt < win_end; hops++) {
                     fnxt = find_jstr_in(fnxt, win_end, "text", cand, sizeof cand);
                     if (!fnxt) break;
-                    if (cand[0] && strcmp(cand, " • ") && strcmp(cand, " & ") && strcmp(cand, "Song") &&
+                    if (cand[0] && strcasecmp(cand, t.title) && strcmp(cand, " • ") && strcmp(cand, " & ") && strcmp(cand, "Song") &&
                         strcmp(cand, "Video") && !strchr(cand, ':') && !strstr(cand, "plays") && !strstr(cand, "views")) {
                         snprintf(t.artist, sizeof t.artist, "%s", cand);
                         break;
@@ -455,7 +456,27 @@ static long innertube_post(const char *endpoint, const char *body, const char *b
     return http_request(url, hdrs, body, out, cap, len);
 }
 
-/* Writes tracks to <dir>/ytmusic.list, ytmusic.parts, ytmusic.sources, and caches covers. */
+struct ytm_cov_item { char path[400], url[256]; };
+struct ytm_cov_batch { int n; struct ytm_cov_item items[32]; };
+static void *ytm_cover_thread(void *arg) {
+    struct ytm_cov_batch *b = arg;
+    char *img = malloc(256 * 1024);
+    void *keep = NULL;
+    for (int i = 0; img && i < b->n; i++) {
+        if (!access(b->items[i].path, F_OK)) continue;
+        size_t ilen = 0;
+        if (http_fetch(&keep, b->items[i].url, img, 256 * 1024, &ilen) == 200 && ilen > 100) {
+            FILE *cf = fopen(b->items[i].path, "wb");
+            if (cf) { fwrite(img, 1, ilen, cf); fclose(cf); chmod(b->items[i].path, 0644); }
+        }
+    }
+    http_keep_close(&keep);
+    free(img);
+    free(b);
+    return NULL;
+}
+
+/* Writes tracks to <dir>/ytmusic.list, ytmusic.parts, ytmusic.sources, and caches covers asynchronously. */
 static int ytm_write_list(const char *dir, const char *source_name, const struct ytm_track *rows, int n) {
     char path[300], tmp[310], cdir[300];
     snprintf(cdir, sizeof cdir, "%s/ytmcovers", dir);
@@ -470,14 +491,24 @@ static int ytm_write_list(const char *dir, const char *source_name, const struct
     FILE *fp = fopen(ptmp, "w");
     if (!fl || !fp) { if (fl) fclose(fl); if (fp) fclose(fp); return -1; }
 
+    struct ytm_cov_batch *cb = calloc(1, sizeof *cb);
     int written = 0;
     for (int i = 0; i < n && written < YTM_MAX_TRACKS; i++) {
         char name[256];
-        if (rows[i].artist[0]) snprintf(name, sizeof name, "%s - %s", rows[i].artist, rows[i].title);
+        int has_distinct_artist = rows[i].artist[0] && strcasecmp(rows[i].artist, rows[i].title) != 0;
+        if (has_distinct_artist) snprintf(name, sizeof name, "%s - %s", rows[i].artist, rows[i].title);
         else snprintf(name, sizeof name, "%s", rows[i].title);
         tidy_col(name);
         fprintf(fl, "%s=ytm://%s\n", name, rows[i].id);
-        fprintf(fp, "%s\t%s\t%s\n", rows[i].artist[0] ? rows[i].artist : "YouTube Music", rows[i].title, source_name);
+        fprintf(fp, "%s\t%s\t%s\n", has_distinct_artist ? rows[i].artist : "YouTube Music", rows[i].title, source_name);
+        if (cb && cb->n < 32 && rows[i].thumb[0]) {
+            char safe[256];
+            snprintf(safe, sizeof safe, "%s", name);
+            safe_fn(safe);
+            snprintf(cb->items[cb->n].path, sizeof cb->items[0].path, "%s/%s.jpg", cdir, safe);
+            snprintf(cb->items[cb->n].url, sizeof cb->items[0].url, "%s", rows[i].thumb);
+            if (access(cb->items[cb->n].path, F_OK)) cb->n++;
+        }
         written++;
     }
     fclose(fl);
@@ -489,26 +520,11 @@ static int ytm_write_list(const char *dir, const char *source_name, const struct
     FILE *fs = fopen(path, "w");
     if (fs) { fprintf(fs, "%s\t%d\n", source_name, written); fclose(fs); }
 
-    /* Fetch missing cover art for first 32 tracks asynchronously/eagerly (lightweight hqdefault ~15 KB each) */
-    char *img = malloc(256 * 1024);
-    void *keep = NULL;
-    for (int i = 0; img && i < written && i < 32; i++) {
-        char name[256], safe[256], cp[400];
-        if (rows[i].artist[0]) snprintf(name, sizeof name, "%s - %s", rows[i].artist, rows[i].title);
-        else snprintf(name, sizeof name, "%s", rows[i].title);
-        tidy_col(name);
-        snprintf(safe, sizeof safe, "%s", name);
-        safe_fn(safe);
-        snprintf(cp, sizeof cp, "%s/%s.jpg", cdir, safe);
-        if (!access(cp, F_OK)) continue;
-        size_t ilen = 0;
-        if (http_fetch(&keep, rows[i].thumb, img, 256 * 1024, &ilen) == 200 && ilen > 100) {
-            FILE *cf = fopen(cp, "wb");
-            if (cf) { fwrite(img, 1, ilen, cf); fclose(cf); chmod(cp, 0644); }
-        }
-    }
-    http_keep_close(&keep);
-    free(img);
+    if (cb && cb->n > 0) {
+        pthread_t th;
+        if (!pthread_create(&th, NULL, ytm_cover_thread, cb)) pthread_detach(th);
+        else free(cb);
+    } else free(cb);
     return written;
 }
 

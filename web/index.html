@@ -2,308 +2,620 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="darkreader-lock">
-<meta name="vice-radio-version" content="1.1.3">
+<meta name="vice-radio-version" content="1.2.0">
 <title>Vice Radio FM — GTA VI PS5 Custom Radio</title>
 <style>
   :root {
     color-scheme: dark;
-    --night: #120824; --deep: #22103d; --card: rgba(18, 8, 36, .82);
-    --pink: #ff4fa3; --hot: #ff2e88; --orange: #ff9a3c; --sun: #ffd166;
-    --teal: #2de2e6; --sp: #1ed760; --yt: #ff4757; --ink: #fff3fb;
-    --dim: #c9b3e6; --line: rgba(255, 255, 255, .13); --bar: 4px;
+    --bg: #08090f;
+    --surf: rgba(18, 20, 31, .88);
+    --surf2: rgba(26, 29, 44, .78);
+    --surf3: rgba(37, 42, 64, .72);
+    --border: rgba(255, 255, 255, .085);
+    --border-hi: rgba(255, 255, 255, .18);
+    --ink: #f6f7fb;
+    --dim: #9aa2bc;
+    --muted: #6e7794;
+    --pink: #ff3b8d;
+    --pink-soft: rgba(255, 59, 141, .16);
+    --cyan: #2de2e6;
+    --cyan-soft: rgba(45, 226, 230, .14);
+    --amber: #ffd166;
+    --sp: #1ed760;
+    --sp-soft: rgba(30, 215, 96, .15);
+    --yt: #ff4757;
+    --yt-soft: rgba(255, 71, 87, .16);
+    --r-lg: 20px;
+    --r-md: 14px;
+    --r-sm: 10px;
+    --bar: 3px;
+    --shadow: 0 18px 48px rgba(0, 0, 0, .48);
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; }
+  html, body { margin: 0; padding: 0; }
   body {
-    min-height: 100vh; color: var(--ink);
-    font: 15px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
-    background: linear-gradient(180deg, #1b0738 0%, #5b146b 34%, #cf2f7f 66%, #ff8547 88%, #ffd166 100%) fixed;
+    min-height: 100vh;
+    color: var(--ink);
+    font: 14.5px/1.5 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background:
+      radial-gradient(900px 420px at 14% -6%, rgba(255, 59, 141, .18), transparent 62%),
+      radial-gradient(760px 380px at 88% -8%, rgba(45, 226, 230, .13), transparent 60%),
+      radial-gradient(1200px 540px at 50% 0%, rgba(72, 24, 128, .22), transparent 68%),
+      var(--bg);
+    background-attachment: fixed;
   }
-  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 72px; }
-  header { text-align: center; padding: 6px 0 18px; }
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .14); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, .26); }
+
+  .wrap { max-width: 960px; margin: 0 auto; padding: 16px 16px 104px; }
+
+  /* Top App Bar */
+  .appbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 8px 4px 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .logo-mark {
+    width: 40px; height: 40px; border-radius: 12px; flex: none;
+    background: linear-gradient(135deg, var(--pink), #8b2eff 58%, var(--cyan));
+    display: grid; place-items: center; font-weight: 900; font-style: italic; font-size: 16px; color: #fff;
+    box-shadow: 0 6px 20px rgba(255, 59, 141, .35), inset 0 1px 0 rgba(255, 255, 255, .35);
+    letter-spacing: -.5px;
+  }
+  .brand-txt { min-width: 0; }
   h1 {
-    margin: 0; font-size: clamp(38px, 10vw, 72px); line-height: .95; font-weight: 900; font-style: italic;
-    letter-spacing: -1px; text-transform: uppercase; color: var(--ink);
-    text-shadow: 3px 3px 0 var(--hot), 6px 6px 0 rgba(18, 8, 36, .6);
+    margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.3px; line-height: 1.15;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   }
-  h1 span { color: var(--sun); }
-  .tag { margin-top: 8px; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: var(--teal); }
-  .reqs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
-  .pill { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: rgba(18, 8, 36, .65); border: 1px solid var(--line); color: var(--dim); }
-  .pill.ok { color: var(--teal); border-color: rgba(45, 226, 230, .35); }
-  .pill.sp { color: var(--sp); border-color: rgba(30, 215, 96, .4); }
-  .pill.yt { color: #ff7b89; border-color: rgba(255, 71, 87, .4); }
-  .demo { text-align: center; font-size: 12px; color: var(--night); background: var(--sun); border-radius: 999px; padding: 5px 14px; display: inline-block; margin-top: 10px; font-weight: 700; }
-  .topbar { display: flex; justify-content: center; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  h1 .accent {
+    background: linear-gradient(90deg, var(--pink), var(--amber));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .tag { font-size: 12px; color: var(--dim); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 65vw; }
+  .appbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  /* Pills & Status Dots */
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+    background: rgba(255, 255, 255, .055); border: 1px solid var(--border); color: var(--dim);
+    white-space: nowrap;
+  }
+  .pill.live { color: #7dffb3; border-color: rgba(30, 215, 96, .35); background: rgba(30, 215, 96, .11); }
+  .pill.hook { color: var(--cyan); border-color: rgba(45, 226, 230, .35); background: var(--cyan-soft); }
+  .pill.warn { color: var(--amber); border-color: rgba(255, 209, 102, .35); background: rgba(255, 209, 102, .11); }
+  .pill.sp { color: var(--sp); border-color: rgba(30, 215, 96, .35); background: var(--sp-soft); }
+  .pill.yt { color: #ff7a88; border-color: rgba(255, 71, 87, .35); background: var(--yt-soft); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+  .pill.live .dot { box-shadow: 0 0 8px currentColor; animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+
+  .demo {
+    margin: 0 0 14px; padding: 10px 14px; border-radius: var(--r-md);
+    font-size: 12.5px; font-weight: 600; color: #ffe6a7;
+    background: rgba(255, 209, 102, .1); border: 1px solid rgba(255, 209, 102, .28);
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  /* Surface Cards */
   .card {
-    position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 18px;
-    padding: 18px; margin-top: 16px; backdrop-filter: blur(8px); box-shadow: 0 12px 32px rgba(10, 4, 22, .35);
+    position: relative; background: var(--surf); border: 1px solid var(--border);
+    border-radius: var(--r-lg); padding: 20px; margin-top: 14px;
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .05);
   }
-  .card h2 { margin: 0 0 12px; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: var(--teal); font-weight: 800; }
-  .card h3 { margin: 16px 0 8px; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--sun); font-weight: 700; }
-  .now { display: flex; gap: 16px; align-items: center; }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px;
+  }
+  .card h2 {
+    margin: 0; font-size: 11px; letter-spacing: 1.8px; text-transform: uppercase;
+    color: var(--dim); font-weight: 700;
+  }
+  .card h3 {
+    margin: 18px 0 8px; font-size: 12px; letter-spacing: .8px; text-transform: uppercase;
+    color: var(--dim); font-weight: 700;
+  }
+
+  /* Now Playing Hero */
+  .hero {
+    background:
+      radial-gradient(460px 200px at 0% 0%, rgba(255, 59, 141, .14), transparent 65%),
+      radial-gradient(400px 220px at 100% 100%, rgba(45, 226, 230, .09), transparent 65%),
+      var(--surf);
+  }
+  .now { display: flex; gap: 18px; align-items: center; }
   .cover {
-    width: 88px; height: 88px; border-radius: 14px; flex: none; background: var(--deep); position: relative; overflow: hidden;
-    display: grid; place-items: center; font-weight: 900; font-style: italic; font-size: 26px; color: var(--sun);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
+    width: 96px; height: 96px; border-radius: 16px; flex: none;
+    background: linear-gradient(135deg, #241442, #121526);
+    border: 1px solid rgba(255, 255, 255, .12);
+    position: relative; overflow: hidden;
+    display: grid; place-items: center; font-weight: 900; font-style: italic; font-size: 28px; color: var(--amber);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .5);
   }
-  .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .cover img:not([src]) { display: none; }
+  .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cover img[hidden] { display: none; }
   .nowtext { flex: 1; min-width: 0; }
-  .title { font-size: 21px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
-  .sub { font-size: 13px; color: var(--dim); }
-  .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-  .eq { display: flex; gap: 3px; align-items: flex-end; height: 24px; width: 30px; position: absolute; top: 14px; inset-inline-end: 18px; }
+  .title { font-size: clamp(18px, 3vw, 23px); font-weight: 800; letter-spacing: -.3px; line-height: 1.22; overflow-wrap: anywhere; }
+  .sub { font-size: 13px; color: var(--dim); margin-top: 3px; }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 9px; align-items: center; }
+
+  .eq { display: inline-flex; gap: 2.5px; align-items: flex-end; height: 16px; width: 18px; }
   .eq i { flex: 1; background: var(--pink); border-radius: 2px; animation: eq 1s ease-in-out infinite; }
-  .eq i:nth-child(2) { animation-delay: .2s; background: var(--orange); }
-  .eq i:nth-child(3) { animation-delay: .4s; background: var(--sun); }
-  .eq i:nth-child(4) { animation-delay: .1s; background: var(--teal); }
-  .paused .eq i { animation: none; height: 20%; }
-  @keyframes eq { 0%, 100% { height: 25%; } 50% { height: 100%; } }
-  .prog { display: grid; grid-template-columns: 5ch 1fr 5ch; gap: 12px; align-items: center; margin-top: 14px; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; direction: ltr; }
-  .prog span:last-child { text-align: end; }
-  .bar { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .16); overflow: hidden; cursor: pointer; }
-  .bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: linear-gradient(90deg, var(--hot), var(--sun)); }
-  .transport { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; direction: ltr; }
-  .transport button { min-width: 50px; height: 42px; padding: 0 14px; font-size: 16px; }
-  button, .seg label {
-    font: inherit; font-weight: 700; color: var(--ink); background: rgba(255, 255, 255, .13);
-    border: 1px solid rgba(255, 255, 255, .28); border-radius: 999px; padding: 8px 15px; cursor: pointer;
-    transition: transform .08s, box-shadow .12s, background .12s;
+  .eq i:nth-child(2) { animation-delay: .18s; background: var(--amber); }
+  .eq i:nth-child(3) { animation-delay: .36s; background: var(--cyan); }
+  .eq i:nth-child(4) { animation-delay: .09s; background: var(--pink); }
+  .paused .eq i { animation: none; height: 22%; opacity: .45; }
+  @keyframes eq { 0%, 100% { height: 22%; } 50% { height: 100%; } }
+
+  /* Progress Scrubber */
+  .prog {
+    display: grid; grid-template-columns: 4.5ch 1fr 4.5ch; gap: 10px; align-items: center;
+    margin-top: 16px; font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; direction: ltr;
   }
-  button:hover:not(:disabled) { box-shadow: 0 0 0 3px var(--sun); }
+  .prog span:last-child { text-align: end; }
+  .bar-hit { padding: 7px 0; cursor: pointer; }
+  .bar { height: 5px; border-radius: 99px; background: rgba(255, 255, 255, .13); overflow: hidden; transition: height .12s; }
+  .bar-hit:hover .bar { height: 7px; }
+  .bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--pink), var(--amber)); transition: width .25s linear; }
+
+  /* Transport & Primary Volume */
+  .hero-controls {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);
+  }
+  .transport { display: flex; align-items: center; gap: 8px; direction: ltr; }
+  .icon-btn {
+    width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(255, 255, 255, .07); border: 1px solid var(--border); color: var(--ink);
+  }
+  .icon-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .14); border-color: var(--border-hi); box-shadow: none; }
+  .icon-btn.primary {
+    width: 48px; height: 48px; border: 0;
+    background: linear-gradient(135deg, var(--pink), #ff5c6c); color: #fff;
+    box-shadow: 0 6px 20px rgba(255, 59, 141, .4);
+  }
+  .icon-btn.primary:hover:not(:disabled) { filter: brightness(1.08); transform: scale(1.03); }
+  .icon-btn.starred { color: var(--amber); border-color: rgba(255, 209, 102, .4); background: rgba(255, 209, 102, .12); }
+  .vol-inline {
+    flex: 1 1 220px; max-width: 340px; display: flex; align-items: center; gap: 10px;
+    color: var(--dim); font-size: 12.5px;
+  }
+  .vol-inline svg { width: 18px; height: 18px; flex: none; color: var(--dim); }
+  .vol-inline output { width: 3.5ch; text-align: end; color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 700; }
+
+  /* Buttons, Inputs, Segmented Controls */
+  button, .seg label {
+    font: inherit; font-weight: 600; color: var(--ink);
+    background: rgba(255, 255, 255, .075); border: 1px solid var(--border);
+    border-radius: 999px; padding: 8px 14px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: background .14s, border-color .14s, transform .08s, box-shadow .14s, opacity .14s;
+  }
+  button svg { width: 16px; height: 16px; flex: none; }
+  button:hover:not(:disabled) { background: rgba(255, 255, 255, .14); border-color: var(--border-hi); }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   button:active:not(:disabled) { transform: scale(.97); }
-  button:disabled { opacity: .5; cursor: default; }
-  button.go { background: var(--hot); border-color: var(--hot); }
-  button.go:hover { background: var(--pink); }
-  button.sp { background: var(--sp); border-color: var(--sp); color: #091d10; }
-  button.yt { background: var(--yt); border-color: var(--yt); color: #fff; }
-  button.sm { padding: 5px 11px; font-size: 13px; }
-  .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  button:disabled { opacity: .48; cursor: wait; }
+  button.go { background: linear-gradient(135deg, var(--pink), #e2257c); border-color: transparent; color: #fff; }
+  button.go:hover:not(:disabled) { filter: brightness(1.08); }
+  button.sp { background: var(--sp); border-color: transparent; color: #06180c; font-weight: 700; }
+  button.sp:hover:not(:disabled) { filter: brightness(1.06); }
+  button.yt { background: var(--yt); border-color: transparent; color: #fff; font-weight: 700; }
+  button.yt:hover:not(:disabled) { filter: brightness(1.08); }
+  button.ghost { background: transparent; border-color: var(--border); color: var(--dim); }
+  button.ghost:hover:not(:disabled) { color: var(--ink); background: rgba(255, 255, 255, .06); }
+  button.sm { padding: 6px 12px; font-size: 12.5px; }
+  button.xs { padding: 4px 10px; font-size: 12px; }
+
+  .seg { display: inline-flex; flex-wrap: wrap; background: rgba(0, 0, 0, .28); border: 1px solid var(--border); border-radius: 12px; padding: 3px; gap: 2px; }
   .seg input { position: absolute; opacity: 0; pointer-events: none; }
-  .seg label { border: 0; border-radius: 0; background: transparent; color: var(--dim); padding: 6px 12px; font-size: 13px; }
-  .seg input:checked + label { background: var(--sun); color: var(--night); }
-  .settings { display: grid; grid-template-columns: max-content 1fr 4ch; gap: 13px 14px; align-items: center; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; color: var(--dim); }
+  .seg label { border: 0; border-radius: 9px; background: transparent; color: var(--dim); padding: 5px 11px; font-size: 12.5px; }
+  .seg label:hover { color: var(--ink); background: rgba(255, 255, 255, .06); }
+  .seg input:checked + label { background: rgba(255, 255, 255, .94); color: #090a12; font-weight: 700; }
+
+  /* Collapsible Audio DSP & Settings Drawer */
+  .dsp-toggle {
+    margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px;
+  }
+  .dsp-toggle > summary {
+    list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 12.5px; font-weight: 600; color: var(--dim); user-select: none;
+  }
+  .dsp-toggle > summary::-webkit-details-marker { display: none; }
+  .dsp-toggle > summary:hover { color: var(--ink); }
+  .dsp-toggle[open] > summary .chev { transform: rotate(180deg); }
+  .chev { transition: transform .18s; width: 16px; height: 16px; }
+  .settings {
+    display: grid; grid-template-columns: max-content 1fr 4ch; gap: 13px 14px; align-items: center;
+    margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 13px; color: var(--dim);
+  }
   .settings .span2 { grid-column: 2 / -1; justify-self: start; }
-  .settings output { text-align: end; color: var(--ink); font-variant-numeric: tabular-nums; }
-  @media (max-width: 560px) {
+  .settings output { text-align: end; color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 700; }
+  @media (max-width: 600px) {
     .settings { grid-template-columns: 1fr 4ch; }
     .settings label, .settings .lab, .settings .span2 { grid-column: 1 / -1; }
   }
+
   input[type=range] {
-    -webkit-appearance: none; appearance: none; width: 100%; height: 6px; margin: 0; border-radius: 3px; cursor: pointer;
-    background: linear-gradient(to right, var(--pink) var(--p, 0%), rgba(255, 255, 255, .18) var(--p, 0%));
+    -webkit-appearance: none; appearance: none; width: 100%; height: 5px; margin: 0; border-radius: 99px; cursor: pointer;
+    background: linear-gradient(to right, var(--pink) var(--p, 0%), rgba(255, 255, 255, .15) var(--p, 0%));
   }
-  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); border: 4px solid var(--pink); }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 15px; height: 15px; border-radius: 50%;
+    background: #fff; border: 3px solid var(--pink); box-shadow: 0 2px 8px rgba(0, 0, 0, .5);
+  }
   input[type=text], input[type=url], input[type=password], select {
-    font: inherit; color: var(--ink); background: rgba(255, 255, 255, .08); border: 1px solid var(--line);
-    border-radius: 10px; padding: 8px 12px; min-width: 0;
+    font: inherit; font-size: 13.5px; color: var(--ink);
+    background: rgba(0, 0, 0, .28); border: 1px solid var(--border);
+    border-radius: var(--r-sm); padding: 8px 12px; min-width: 0;
+    transition: border-color .14s, background .14s;
   }
-  select option { color: #120824; }
-  input::placeholder { color: rgba(255, 243, 251, .45); }
-  .vibes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  input:hover, select:hover { border-color: var(--border-hi); }
+  select option { background: #141726; color: var(--ink); }
+  input::placeholder { color: var(--muted); }
+
+  /* Instant Vibe Decks: symmetrical 3x2 on desktop, 2x3 on mobile */
+  .vibes {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+  }
+  @media (max-width: 680px) {
+    .vibes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
   .vibe {
-    text-align: left; border-radius: 14px; padding: 10px 12px; background: rgba(255, 255, 255, .08);
-    border: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px;
+    text-align: start; border-radius: var(--r-md); padding: 11px 13px;
+    background: linear-gradient(145deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02));
+    border: 1px solid var(--border); display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
   }
-  .vibe b { font-size: 13px; color: var(--ink); }
-  .vibe small { font-size: 11px; color: var(--dim); font-weight: 500; }
-  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
-  .tabs button { flex: 1 1 auto; font-size: 14px; padding: 10px 12px; }
-  .tabs button[aria-selected=true] { background: var(--pink); border-color: var(--pink); color: var(--night); }
-  .tabs button#tab-sp[aria-selected=true] { background: var(--sp); border-color: var(--sp); color: #091d10; }
-  .tabs button#tab-yt[aria-selected=true] { background: var(--yt); border-color: var(--yt); color: #fff; }
-  .tabs button#tab-wr[aria-selected=true] { background: var(--teal); border-color: var(--teal); color: var(--night); }
+  .vibe:hover:not(:disabled) {
+    border-color: rgba(255, 59, 141, .45);
+    background: linear-gradient(145deg, rgba(255, 59, 141, .14), rgba(45, 226, 230, .06));
+  }
+  .vibe b { font-size: 13px; color: var(--ink); font-weight: 700; }
+  .vibe small { font-size: 11.5px; color: var(--dim); font-weight: 500; }
+
+  /* Source Navigation Tabs */
+  .tabs-wrap {
+    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 16px;
+    border-bottom: 1px solid var(--border); scrollbar-width: none;
+  }
+  .tabs-wrap::-webkit-scrollbar { display: none; }
+  .tabs-wrap button {
+    flex: 0 0 auto; border-radius: 11px; padding: 9px 15px; font-size: 13.5px;
+    background: transparent; border-color: transparent; color: var(--dim);
+  }
+  .tabs-wrap button:hover { color: var(--ink); background: rgba(255, 255, 255, .06); }
+  .tabs-wrap button[aria-selected=true] { background: rgba(255, 255, 255, .12); color: var(--ink); border-color: var(--border-hi); }
+  .tabs-wrap button#tab-sp[aria-selected=true] { background: var(--sp); color: #06180c; border-color: transparent; font-weight: 700; }
+  .tabs-wrap button#tab-yt[aria-selected=true] { background: var(--yt); color: #fff; border-color: transparent; font-weight: 700; }
+  .tabs-wrap button#tab-wr[aria-selected=true] { background: var(--cyan); color: #07191c; border-color: transparent; font-weight: 700; }
+  .tabs-wrap button#tab-fv[aria-selected=true] { background: var(--amber); color: #161004; border-color: transparent; font-weight: 700; }
+
   [hidden] { display: none !important; }
-  .area { margin-top: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, .04); }
+
+  /* Inner Sub-Cards */
+  .area {
+    margin-top: 14px; padding: 16px; border: 1px solid var(--border);
+    border-radius: var(--r-md); background: var(--surf2);
+  }
   .area:first-child { margin-top: 0; }
+  .area > h2 { margin: 0 0 10px; font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--dim); }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
   .row > input[type=text], .row > input[type=url], .row > input[type=password] { flex: 1 1 200px; }
-  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .chips button { padding: 6px 12px; font-size: 12.5px; background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .2); }
-  .chips button.on { background: var(--sun); color: var(--night); border-color: var(--sun); }
-  .countries { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 8px; max-height: 50vh; overflow-y: auto; margin-top: 10px; padding-right: 4px; }
-  .ctry {
-    display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 12px; text-align: left;
-    background: rgba(255, 255, 255, .07); border: 1px solid var(--line);
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-top: 10px; }
+
+  details.fold > summary {
+    list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 13px; font-weight: 700; color: var(--ink);
   }
-  .ctry .fl { font-size: 20px; line-height: 1; }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold[open] > summary .chev { transform: rotate(180deg); }
+
+  /* Chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chips button { padding: 5px 12px; font-size: 12px; background: rgba(255, 255, 255, .055); border-color: var(--border); color: var(--dim); }
+  .chips button:hover { color: var(--ink); background: rgba(255, 255, 255, .12); }
+  .chips button.on { background: var(--ink); color: #090a12; border-color: transparent; font-weight: 700; }
+
+  /* Countries Grid */
+  .countries {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); gap: 8px;
+    max-height: 46vh; overflow-y: auto; margin-top: 12px; padding-inline-end: 4px;
+  }
+  .ctry {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; text-align: start;
+    background: rgba(255, 255, 255, .04); border: 1px solid var(--border); justify-content: flex-start;
+  }
+  .ctry:hover { background: var(--cyan-soft); border-color: rgba(45, 226, 230, .4); }
+  .ctry .fl { font-size: 20px; line-height: 1; flex: none; }
   .ctry .cn { flex: 1; min-width: 0; }
   .ctry .cn b { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ctry .cn small { font-size: 11px; color: var(--teal); }
-  ul.list { list-style: none; margin: 10px 0 0; padding: 0; max-height: 54vh; overflow-y: auto; }
-  ul.list li { display: flex; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 12px; border-top: 1px solid rgba(255, 255, 255, .07); cursor: pointer; }
+  .ctry .cn small { font-size: 11px; color: var(--cyan); }
+
+  /* Track & Playlist Lists */
+  ul.list { list-style: none; margin: 10px 0 0; padding: 0; max-height: 48vh; overflow-y: auto; }
+  ul.list li {
+    display: flex; gap: 11px; align-items: center; padding: 8px 10px; border-radius: 11px;
+    border-top: 1px solid rgba(255, 255, 255, .045); cursor: pointer;
+    transition: background .12s;
+  }
   ul.list li:first-child { border-top: 0; }
-  ul.list li:hover, ul.list li.on { background: rgba(255, 46, 136, .24); box-shadow: inset var(--bar) 0 0 var(--pink); }
+  ul.list li:hover { background: rgba(255, 255, 255, .06); }
+  ul.list li.on { background: var(--pink-soft); box-shadow: inset var(--bar) 0 0 var(--pink); }
+  ul.list li.on .name b { color: #ff85b8; }
   ul.list li .name { flex: 1; min-width: 0; }
-  ul.list li .name b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+  ul.list li .name b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; }
   ul.list li .name small { display: block; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-  .art { width: 46px; height: 46px; border-radius: 9px; flex: none; background: var(--deep); overflow: hidden; display: grid; place-items: center; font-weight: 800; color: var(--sun); font-size: 13px; }
-  .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .tagb { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(45, 226, 230, .18); color: var(--teal); flex: none; }
-  button.star { background: transparent; border: 0; color: var(--dim); font-size: 19px; padding: 4px 6px; }
-  button.star[aria-pressed=true] { color: var(--sun); }
-  .codebox { font: 800 26px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 4px; color: var(--sun); background: rgba(0, 0, 0, .4); padding: 10px 16px; border-radius: 12px; display: inline-block; margin: 8px 0; }
-  .msg { min-height: 20px; font-size: 13px; color: var(--sun); margin-top: 8px; }
-  .note { font-size: 12.5px; color: var(--dim); margin: 8px 0 0; }
-  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 30; max-width: min(560px, calc(100vw - 28px)); padding: 12px 18px; border-radius: 14px; background: var(--night); border: 2px solid var(--hot); color: var(--ink); font-size: 14px; box-shadow: 0 12px 30px rgba(0, 0, 0, .55); cursor: pointer; }
-  audio { width: 100%; margin-top: 10px; border-radius: 999px; }
-  details.card > summary { cursor: pointer; list-style: none; }
-  details.card > summary h2 { display: inline; margin: 0; }
-  .logview { font: 12px/1.45 ui-monospace, Consolas, monospace; max-height: 45vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: rgba(0, 0, 0, .38); border-radius: 10px; padding: 10px; margin-top: 10px; direction: ltr; }
-  .kgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; font-size: 13px; margin-top: 10px; }
-  .krow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, .05); }
-  kbd { font: 700 12px/1.4 inherit; padding: 2px 8px; border-radius: 999px; background: #dedef0; color: var(--night); white-space: nowrap; }
-  [dir=rtl] { --bar: -4px; }
-  [dir=rtl] input[type=range] { background: linear-gradient(to left, var(--pink) var(--p, 0%), rgba(255, 255, 255, .18) var(--p, 0%)); }
+  ul.list li.empty { cursor: default; justify-content: center; text-align: center; padding: 24px 12px; color: var(--muted); }
+  ul.list li.empty:hover { background: transparent; }
+
+  .art {
+    width: 44px; height: 44px; border-radius: 9px; flex: none;
+    background: var(--surf3); border: 1px solid rgba(255, 255, 255, .07);
+    overflow: hidden; display: grid; place-items: center; font-weight: 800; color: var(--amber); font-size: 12px;
+    position: relative;
+  }
+  .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  button.star { background: transparent; border: 0; color: var(--muted); font-size: 18px; padding: 5px 7px; border-radius: 8px; }
+  button.star:hover { color: var(--amber); background: rgba(255, 209, 102, .1); }
+  button.star[aria-pressed=true] { color: var(--amber); }
+
+  .codebox {
+    font: 800 26px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+    letter-spacing: 4px; color: var(--amber); background: rgba(0, 0, 0, .45);
+    border: 1px solid rgba(255, 209, 102, .3);
+    padding: 10px 18px; border-radius: 12px; display: inline-block; margin: 10px 0;
+  }
+  .msg { min-height: 18px; font-size: 12.5px; color: var(--cyan); margin-top: 8px; font-weight: 600; }
+  .note { font-size: 12px; color: var(--dim); margin: 8px 0 0; line-height: 1.5; }
+  .note code { background: rgba(255, 255, 255, .08); padding: 1px 6px; border-radius: 6px; color: var(--ink); font-size: 11.5px; }
+
+  /* Floating Mini-Player Bar */
+  .mini {
+    position: fixed; left: 50%; bottom: 14px; transform: translate(-50%, 120%);
+    z-index: 25; width: min(680px, calc(100vw - 24px));
+    background: rgba(15, 17, 28, .94); border: 1px solid var(--border-hi);
+    border-radius: 16px; padding: 8px 12px;
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, .65);
+    display: flex; align-items: center; gap: 11px;
+    transition: transform .22s cubic-bezier(.2, .8, .2, 1), opacity .22s;
+    opacity: 0; pointer-events: none;
+  }
+  .mini.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+  .mini .art { width: 38px; height: 38px; border-radius: 8px; }
+  .mini .mtxt { flex: 1; min-width: 0; cursor: pointer; }
+  .mini .mtxt b { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mini .mtxt small { display: block; font-size: 11.5px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mini .icon-btn { width: 34px; height: 34px; }
+
+  /* Toast */
+  .toast {
+    position: fixed; left: 50%; top: 16px; transform: translateX(-50%); z-index: 40;
+    max-width: min(520px, calc(100vw - 28px)); padding: 11px 16px; border-radius: 13px;
+    background: rgba(18, 21, 34, .96); border: 1px solid rgba(255, 59, 141, .55);
+    color: var(--ink); font-size: 13.5px; font-weight: 600;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, .6); cursor: pointer;
+    backdrop-filter: blur(12px);
+  }
+
+  audio { width: 100%; margin-top: 10px; border-radius: 999px; height: 38px; }
+  details.card > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card[open] > summary .chev { transform: rotate(180deg); }
+  .logview {
+    font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+    max-height: 44vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+    background: rgba(0, 0, 0, .42); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px; margin-top: 10px; direction: ltr; color: #d6ddf2;
+  }
+  .kgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; font-size: 12.5px; margin-top: 12px; }
+  .krow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 11px; border-radius: 10px; background: rgba(255, 255, 255, .04); border: 1px solid var(--border); }
+  kbd { font: 700 11.5px/1.3 inherit; padding: 3px 8px; border-radius: 7px; background: rgba(255, 255, 255, .13); border: 1px solid rgba(255, 255, 255, .16); color: var(--ink); white-space: nowrap; }
+
+  @media (max-width: 560px) {
+    .wrap { padding: 12px 12px 96px; }
+    .card { padding: 15px; border-radius: 16px; }
+    .cover { width: 76px; height: 76px; border-radius: 13px; }
+    .hero-controls { gap: 12px; }
+    .vol-inline { max-width: none; }
+  }
+  [dir=rtl] { --bar: -3px; }
+  [dir=rtl] input[type=range] { background: linear-gradient(to left, var(--pink) var(--p, 0%), rgba(255, 255, 255, .15) var(--p, 0%)); }
 </style>
 </head>
 <body>
 <div class="toast" id="toast" role="alert" hidden></div>
+
 <div class="wrap">
-  <header>
-    <h1>Vice Radio <span>FM</span></h1>
-    <div class="tag" data-i18n="subtitle">Spotify · YouTube Music · World Radio · GTA VI on PS5</div>
-    <div class="reqs">
-      <span class="pill ok">PS5 FW 14.42+</span>
-      <span class="pill ok">GTA VI 1.003+</span>
-      <span class="pill ok">ps5-mvfg Overlay</span>
-      <span class="pill ok">nanoDNS Ready</span>
-      <span class="pill" id="verBadge">v1.0.0</span>
+  <!-- TOP APP BAR -->
+  <header class="appbar">
+    <div class="brand">
+      <div class="logo-mark" aria-hidden="true">VR</div>
+      <div class="brand-txt">
+        <h1>Vice Radio <span class="accent">FM</span> <span class="pill" id="verBadge">v1.2.0</span></h1>
+        <div class="tag" data-i18n="subtitle">Spotify · YouTube Music · World Radio · GTA VI on PS5</div>
+      </div>
     </div>
-    <div class="demo" id="demoBanner" hidden>Live Interactive Demo Mode — World Radio browser &amp; previews work live; PS5 playback runs on your console at http://&lt;PS5-IP&gt;:9180</div>
-    <div class="topbar">
+    <div class="appbar-right">
+      <span class="pill" id="gameStatusPill"><span class="dot"></span><span id="gameStatusTxt">Connecting…</span></span>
       <select id="langSel" aria-label="Language"></select>
     </div>
   </header>
 
-  <!-- ON AIR & AUDIO CONTROLS -->
-  <section class="card" id="nowcard" aria-live="polite">
-    <h2 data-i18n="on_air">On Air</h2>
-    <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="demo" id="demoBanner" hidden>
+    <span>⚡</span>
+    <span>Live Interactive Demo — World Radio browser &amp; previews work live; console playback runs at <code>http://&lt;PS5-IP&gt;:9180</code></span>
+  </div>
+
+  <!-- NOW PLAYING HERO -->
+  <section class="card hero paused" id="nowcard" aria-live="polite">
+    <div class="card-head">
+      <h2 data-i18n="on_air">On Air</h2>
+      <div class="badges" style="margin:0">
+        <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <span class="pill hook" id="codecBadge">PCM</span>
+        <span class="pill warn" id="sleepBadge" hidden>Sleep: --</span>
+        <span class="pill warn" id="offlineBadge" hidden>No Internet — Check nanoDNS</span>
+      </div>
+    </div>
+
     <div class="now">
-      <div class="cover"><span aria-hidden="true">VR</span><img id="cover" alt=""></div>
+      <div class="cover"><span aria-hidden="true">VR</span><img id="cover" alt="" hidden></div>
       <div class="nowtext">
         <div class="title" id="nowTitle">Ready to tune in…</div>
         <div class="sub" id="nowSub">Pick Spotify, YouTube Music, or a World Radio country below</div>
-        <div class="badges">
-          <span class="pill ok" id="codecBadge">PCM</span>
-          <span class="pill" id="sleepBadge" hidden>Sleep: --</span>
-          <span class="pill" id="offlineBadge" hidden style="color:#ff9a3c;border-color:#ff9a3c">No Internet — Check nanoDNS</span>
-        </div>
       </div>
     </div>
+
     <div class="prog" id="prog" hidden>
       <span id="p-at">0:00</span>
-      <div class="bar" id="p-bar" role="progressbar"><i id="p-fill"></i></div>
+      <div class="bar-hit" id="p-bar" role="progressbar" title="Click to seek">
+        <div class="bar"><i id="p-fill"></i></div>
+      </div>
       <span id="p-len">0:00</span>
     </div>
-    <div class="transport">
-      <button data-cmd="prev" title="Previous">⏮</button>
-      <button id="pauseBtn" title="Pause / Resume">⏯</button>
-      <button data-cmd="next" title="Next">⏭</button>
-      <button id="globeBtn" class="go" title="Random World Station">🌍 Globe Hopper</button>
-    </div>
-    <div class="settings">
-      <label for="vol" data-i18n="radio_vol">Radio volume</label>
-      <input type="range" id="vol" min="0" max="100" step="5" value="70">
-      <output id="vol-v">70</output>
 
-      <label for="fvol" data-i18n="foot_vol">Volume on foot</label>
-      <input type="range" id="fvol" min="0" max="100" step="5" value="40">
-      <output id="fvol-v">40</output>
+    <div class="hero-controls">
+      <div class="transport">
+        <button class="icon-btn" data-cmd="prev" title="Previous (P)" aria-label="Previous">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+        </button>
+        <button class="icon-btn primary" id="pauseBtn" title="Play / Pause (Space)" aria-label="Play or Pause">
+          <svg id="playIco" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          <svg id="pauseIco" viewBox="0 0 24 24" fill="currentColor" hidden><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+        </button>
+        <button class="icon-btn" data-cmd="next" title="Next (N)" aria-label="Next">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+        </button>
+        <button class="icon-btn" id="nowFavBtn" title="Favorite current track" aria-label="Favorite current track">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 17.27 6.18 3.73-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+        </button>
+        <button class="sm ghost" id="globeBtn" title="Random World Station">🌍 Globe</button>
+      </div>
 
-      <span class="lab" data-i18n="eq_label">Equalizer (DSP)</span>
-      <span class="seg span2" id="eqGroup">
-        <input type="radio" name="eq" id="eq-flat" value="flat" checked><label for="eq-flat">Flat</label>
-        <input type="radio" name="eq" id="eq-bass" value="bass"><label for="eq-bass">Bass Boost</label>
-        <input type="radio" name="eq" id="eq-vice" value="vice"><label for="eq-vice">Vice Night</label>
-        <input type="radio" name="eq" id="eq-vocal" value="vocal"><label for="eq-vocal">Vocal</label>
-        <input type="radio" name="eq" id="eq-treble" value="treble"><label for="eq-treble">Treble+</label>
-        <input type="radio" name="eq" id="eq-vintage" value="vintage"><label for="eq-vintage">Vintage Car</label>
-      </span>
-
-      <span class="lab" data-i18n="xfade_label">Crossfade</span>
-      <span class="seg span2" id="xfadeGroup">
-        <input type="radio" name="xfade" id="xf-0" value="0" checked><label for="xf-0">Off</label>
-        <input type="radio" name="xfade" id="xf-2" value="2"><label for="xf-2">2s</label>
-        <input type="radio" name="xfade" id="xf-4" value="4"><label for="xf-4">4s</label>
-        <input type="radio" name="xfade" id="xf-6" value="6"><label for="xf-6">6s</label>
-      </span>
-
-      <span class="lab" data-i18n="sleep_label">Sleep timer</span>
-      <span class="seg span2" id="sleepGroup">
-        <input type="radio" name="sleep" id="sl-0" value="0" checked><label for="sl-0">Off</label>
-        <input type="radio" name="sleep" id="sl-15" value="15"><label for="sl-15">15m</label>
-        <input type="radio" name="sleep" id="sl-30" value="30"><label for="sl-30">30m</label>
-        <input type="radio" name="sleep" id="sl-60" value="60"><label for="sl-60">60m</label>
-      </span>
-
-      <span class="lab" data-i18n="get_out">When you get out</span>
-      <span class="seg span2">
-        <input type="radio" name="foot" id="f-pause" value="pause" checked><label for="f-pause">Pause</label>
-        <input type="radio" name="foot" id="f-play" value="play"><label for="f-play">Keep playing</label>
-      </span>
-
-      <span class="lab" data-i18n="switches">Playback</span>
-      <div class="row span2" style="margin-top:0">
-        <span class="seg"><input type="radio" name="shuffle" id="sh-on" value="on"><label for="sh-on">Shuffle On</label><input type="radio" name="shuffle" id="sh-off" value="off" checked><label for="sh-off">Off</label></span>
-        <span class="seg"><input type="radio" name="endless" id="en-on" value="on" checked><label for="en-on">Endless Auto-Mix</label><input type="radio" name="endless" id="en-off" value="off"><label for="en-off">Off</label></span>
-        <span class="seg"><input type="radio" name="notify" id="nt-on" value="on" checked><label for="nt-on">PS5 Toast On</label><input type="radio" name="notify" id="nt-off" value="off"><label for="nt-off">Off</label></span>
+      <div class="vol-inline">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+        <label for="vol" data-i18n="radio_vol" style="white-space:nowrap">Radio volume</label>
+        <input type="range" id="vol" min="0" max="100" step="5" value="70">
+        <output id="vol-v">70</output>
       </div>
     </div>
+
+    <details class="dsp-toggle" id="dspDrawer">
+      <summary>
+        <span>🎛️ Audio DSP, Equalizer &amp; Radio Settings</span>
+        <span style="display:inline-flex;align-items:center;gap:8px">
+          <span class="pill" id="dspSummary">EQ: Flat</span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+        </span>
+      </summary>
+      <div class="settings">
+        <label for="fvol" data-i18n="foot_vol">Volume on foot</label>
+        <input type="range" id="fvol" min="0" max="100" step="5" value="40">
+        <output id="fvol-v">40</output>
+
+        <span class="lab" data-i18n="eq_label">Equalizer (DSP)</span>
+        <span class="seg span2" id="eqGroup">
+          <input type="radio" name="eq" id="eq-flat" value="flat" checked><label for="eq-flat">Flat</label>
+          <input type="radio" name="eq" id="eq-bass" value="bass"><label for="eq-bass">Bass Boost</label>
+          <input type="radio" name="eq" id="eq-vice" value="vice"><label for="eq-vice">Vice Night</label>
+          <input type="radio" name="eq" id="eq-vocal" value="vocal"><label for="eq-vocal">Vocal</label>
+          <input type="radio" name="eq" id="eq-treble" value="treble"><label for="eq-treble">Treble+</label>
+          <input type="radio" name="eq" id="eq-vintage" value="vintage"><label for="eq-vintage">Vintage Car</label>
+        </span>
+
+        <span class="lab" data-i18n="xfade_label">Crossfade</span>
+        <span class="seg span2" id="xfadeGroup">
+          <input type="radio" name="xfade" id="xf-0" value="0" checked><label for="xf-0">Off</label>
+          <input type="radio" name="xfade" id="xf-2" value="2"><label for="xf-2">2s</label>
+          <input type="radio" name="xfade" id="xf-4" value="4"><label for="xf-4">4s</label>
+          <input type="radio" name="xfade" id="xf-6" value="6"><label for="xf-6">6s</label>
+        </span>
+
+        <span class="lab" data-i18n="sleep_label">Sleep timer</span>
+        <span class="seg span2" id="sleepGroup">
+          <input type="radio" name="sleep" id="sl-0" value="0" checked><label for="sl-0">Off</label>
+          <input type="radio" name="sleep" id="sl-15" value="15"><label for="sl-15">15m</label>
+          <input type="radio" name="sleep" id="sl-30" value="30"><label for="sl-30">30m</label>
+          <input type="radio" name="sleep" id="sl-60" value="60"><label for="sl-60">60m</label>
+        </span>
+
+        <span class="lab" data-i18n="get_out">When you get out</span>
+        <span class="seg span2">
+          <input type="radio" name="foot" id="f-pause" value="pause" checked><label for="f-pause">Pause</label>
+          <input type="radio" name="foot" id="f-play" value="play"><label for="f-play">Keep playing</label>
+        </span>
+
+        <span class="lab" data-i18n="switches">Playback</span>
+        <div class="row span2" style="margin-top:0">
+          <span class="seg"><input type="radio" name="shuffle" id="sh-on" value="on"><label for="sh-on">Shuffle On</label><input type="radio" name="shuffle" id="sh-off" value="off" checked><label for="sh-off">Off</label></span>
+          <span class="seg"><input type="radio" name="endless" id="en-on" value="on" checked><label for="en-on">Endless Auto-Mix</label><input type="radio" name="endless" id="en-off" value="off"><label for="en-off">Off</label></span>
+          <span class="seg"><input type="radio" name="notify" id="nt-on" value="on" checked><label for="nt-on">PS5 Toast On</label><input type="radio" name="notify" id="nt-off" value="off"><label for="nt-off">Off</label></span>
+        </div>
+      </div>
+    </details>
   </section>
 
   <!-- ONE-CLICK GTA VI VIBE DECKS -->
   <section class="card">
-    <h2 data-i18n="vibe_decks">Instant Vice Vibe Decks</h2>
+    <div class="card-head">
+      <h2 data-i18n="vibe_decks">Instant Vice Vibe Decks</h2>
+      <span class="note" style="margin:0">One-tap mood + EQ preset</span>
+    </div>
     <div class="vibes">
-      <button class="vibe" data-deck="sp:night-drive"><b>🌃 Vice Night Drive</b><small>Synthwave · EQ Vice Night</small></button>
+      <button class="vibe" data-deck="sp:night-drive"><b>🌃 Vice Night Drive</b><small>Synthwave · Vice Night EQ</small></button>
       <button class="vibe" data-deck="sp:high-energy"><b>🔥 High-Speed Chase</b><small>DnB &amp; Trap · Bass Boost</small></button>
       <button class="vibe" data-deck="yt:sunset"><b>🌴 Sunset Beach</b><small>Tropical House · 4s Fade</small></button>
       <button class="vibe" data-deck="yt:rainy"><b>🌧️ Leonida Rainy Lo-Fi</b><small>Chillhop &amp; Jazz · Warm</small></button>
-      <button class="vibe" data-deck="globe"><b>🌍 World Globe Hopper</b><small>Random live country station</small></button>
-      <button class="vibe" data-deck="sp:throwback-80"><b>📼 80s Vice Classics</b><small>Retro Hits · Vintage Car EQ</small></button>
+      <button class="vibe" data-deck="globe"><b>🌍 World Globe Hopper</b><small>Random live country FM</small></button>
+      <button class="vibe" data-deck="sp:throwback-80"><b>📼 80s Vice Classics</b><small>Retro Hits · Vintage Car</small></button>
     </div>
   </section>
 
-  <!-- MAIN SOURCE TABS -->
+  <!-- MAIN SOURCE LIBRARY -->
   <section class="card" id="library">
-    <div class="tabs" role="tablist">
-      <button role="tab" id="tab-fv" aria-controls="p-favs" aria-selected="false">★ Favorites</button>
+    <div class="tabs-wrap" role="tablist">
       <button role="tab" id="tab-sp" aria-controls="p-spotify" aria-selected="true">Spotify</button>
       <button role="tab" id="tab-yt" aria-controls="p-ytm" aria-selected="false">YouTube Music</button>
       <button role="tab" id="tab-wr" aria-controls="p-world" aria-selected="false">World Radio</button>
+      <button role="tab" id="tab-fv" aria-controls="p-favs" aria-selected="false">★ Favorites</button>
       <button role="tab" id="tab-mu" aria-controls="p-music" aria-selected="false">Music &amp; More</button>
       <button role="tab" id="tab-qu" aria-controls="p-queue" aria-selected="false">Queue &amp; History</button>
     </div>
 
     <!-- FAVORITES -->
     <div id="p-favs" role="tabpanel" hidden>
-      <p class="note">Tracks and stations starred from Spotify, YouTube Music, World Radio, SoundCloud, or Local/Network Music (up to 500).</p>
+      <p class="note" style="margin-top:0">Tracks and stations starred from Spotify, YouTube Music, World Radio, SoundCloud, or Local/Network Music (up to 500).</p>
       <ul class="list" id="favList"></ul>
     </div>
 
     <!-- SPOTIFY -->
     <div id="p-spotify" role="tabpanel">
-      <div class="area">
-        <h2>Spotify Account &amp; Playback Mode</h2>
-        <div class="row" style="margin-top:0">
-          <span class="pill sp" id="spState">Standalone Ready (Not Signed In)</span>
+      <details class="area fold" id="spAccountBox" open>
+        <summary>
+          <span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span>Spotify Account &amp; Setup</span>
+            <span class="pill sp" id="spState">Standalone Ready (Not Signed In)</span>
+          </span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+        <div class="row">
           <button class="sp sm" id="spConnectBtn">Connect Spotify (OAuth PKCE)</button>
-          <button class="sm" id="spLogoutBtn" hidden>Sign Out</button>
+          <button class="sm ghost" id="spLogoutBtn" hidden>Sign Out</button>
         </div>
         <div class="grid2">
           <div>
-            <label class="sub">Spotify App Client ID (for Saved Playlists &amp; Liked Songs)</label>
-            <input type="text" id="spClientId" style="width:100%;margin-top:4px" placeholder="Paste Spotify Client ID from developer.spotify.com">
+            <label class="sub">Spotify App Client ID (from developer.spotify.com)</label>
+            <input type="text" id="spClientId" style="width:100%;margin-top:4px" placeholder="Paste Spotify Client ID">
           </div>
           <div>
-            <label class="sub">Spotify Redirect URI (add this exact URL in developer.spotify.com)</label>
+            <label class="sub">Redirect URI (add this exact URL in Spotify Dashboard)</label>
             <div class="row" style="margin-top:4px">
               <input type="url" id="spRedirectInput" style="flex:1" placeholder="https://guygrinberger.github.io/PS5-Vice-Radio-FM/">
               <button class="sm" id="spCopyRedir" type="button">Copy</button>
@@ -312,43 +624,56 @@
         </div>
         <div class="row">
           <input type="url" id="spBridge" style="flex:1" placeholder="Optional LAN Spotify Bridge URL (leave blank for Standalone PS5)">
-          <select id="spQuality"><option value="2">Audio Quality: High (AAC 256k/128k)</option><option value="1">Standard (AAC 128k)</option><option value="0">Data Saver (AAC 48k)</option></select>
-          <label class="sub"><input type="checkbox" id="spExplicit" checked> Allow Explicit</label>
+          <select id="spQuality"><option value="2">Audio: High (AAC 256k/128k)</option><option value="1">Standard (AAC 128k)</option><option value="0">Saver (AAC 48k)</option></select>
+          <label class="sub"><input type="checkbox" id="spExplicit" checked> Explicit</label>
           <label class="sub"><input type="checkbox" id="spAutoRadio" checked> Auto-Radio</label>
-          <button class="sm" id="spSaveCfg">Save Settings</button>
+          <button class="sm" id="spSaveCfg">Save</button>
         </div>
         <div id="spManualBox" hidden style="margin-top:10px;padding:10px;border-radius:10px;border:1px solid rgba(30,215,96,.35);background:rgba(30,215,96,.08)">
-          <div class="sub">Using a custom loopback Redirect URI (like <code>http://127.0.0.1:8888/callback</code>)? Paste the redirected URL or <code>code</code> below to complete sign-in:</div>
+          <div class="sub">Using a custom loopback Redirect URI (like <code>http://127.0.0.1:8888/callback</code>)? Paste the redirected URL or <code>code</code> below:</div>
           <div class="row">
             <input type="text" id="spManualCode" placeholder="Paste redirected URL (?code=...) or code here">
             <button class="sp sm" id="spManualFinish" type="button">Finish Sign-In</button>
           </div>
         </div>
-        <p class="note">Recommended Redirect URI for your Spotify Dashboard app: <code id="spRedirectUri"></code> (Spotify requires HTTPS or <code>127.0.0.1</code> — our HTTPS GitHub Pages relay forwards the sign-in code right back to your PS5 automatically). Even without signing in, all 24 Genres, 12 Moods, Vibe Tuner, Search &amp; public Spotify URLs work standalone!</p>
-      </div>
+        <p class="note">Recommended Redirect URI: <code id="spRedirectUri"></code> (our HTTPS GitHub Pages relay forwards sign-in straight back to your PS5). Genres, Moods, Vibe Tuner, Search &amp; public Spotify links work standalone even without signing in.</p>
+      </details>
 
       <div class="area">
         <h2>Saved Playlists &amp; Your Spotify Library</h2>
         <div class="row" style="margin-top:0">
-          <button class="sm" id="spRefreshPl">Refresh My Playlists</button>
+          <button class="sm" id="spRefreshPl">↻ Refresh</button>
           <button class="sm" data-sp-lib="liked">♥ Liked Songs</button>
-          <button class="sm" data-sp-lib="top_short">🔥 Top Tracks (4w)</button>
-          <button class="sm" data-sp-lib="top_long">⭐ Top Tracks (All Time)</button>
+          <button class="sm" data-sp-lib="top_short">🔥 Top 4 Weeks</button>
+          <button class="sm" data-sp-lib="top_long">⭐ All-Time Top</button>
           <button class="sm" data-sp-lib="recent">🕒 Recently Played</button>
         </div>
         <ul class="list" id="spPlaylists"></ul>
       </div>
 
       <div class="area">
-        <h2>Choose Type of Music — Driving Moods &amp; Genres</h2>
-        <h3>Driving Moods &amp; Eras</h3>
-        <div class="chips" id="spMoodChips"></div>
-        <h3>Music Genres (24 Types)</h3>
-        <div class="chips" id="spGenreChips"></div>
+        <h2>Search, Public Links &amp; Active Tracks (<span id="spTrackCount">0</span>)</h2>
+        <div class="row" style="margin-top:0">
+          <input type="text" id="spSearchQ" placeholder="Search any song, artist, or album on Spotify…">
+          <button class="sp sm" id="spSearchBtn">Search</button>
+        </div>
+        <div class="row">
+          <input type="url" id="spUrl" placeholder="Paste https://open.spotify.com/playlist/... or /album/... or /track/...">
+          <button class="sm" id="spUrlBtn">Load Link</button>
+        </div>
+        <div class="msg" id="spMsg"></div>
+        <ul class="list" id="spSearchRes"></ul>
+        <h3>Loaded Spotify Station Tracks</h3>
+        <ul class="list" id="spTracks"></ul>
       </div>
 
       <div class="area">
-        <h2>🎛️ Smart Vibe Tuner</h2>
+        <h2>Moods, 24 Genres &amp; Smart Vibe Tuner</h2>
+        <h3 style="margin-top:6px">Driving Moods &amp; Eras</h3>
+        <div class="chips" id="spMoodChips"></div>
+        <h3>Music Genres</h3>
+        <div class="chips" id="spGenreChips"></div>
+        <h3>🎛️ Smart Vibe Tuner</h3>
         <div class="grid2">
           <select id="vibeGenre">
             <option value="hip hop">Genre: Hip-Hop &amp; Rap</option><option value="synthwave">Synthwave / Retrowave</option>
@@ -361,55 +686,64 @@
           <select id="vibeTempo"><option value="chill">Tempo: Slow (&lt;100 BPM)</option><option value="cruise" selected>Tempo: Cruiser (100–125 BPM)</option><option value="fast">Tempo: Fast (125+ BPM)</option></select>
           <select id="vibeDecade"><option value="all" selected>Era: Any Decade</option><option value="80s">1980s</option><option value="90s">1990s</option><option value="2000s">2000s</option><option value="2010s">2010s</option><option value="2020s">2020s</option></select>
         </div>
-        <div class="row"><button class="sp" id="vibeGoBtn">Generate Custom Spotify Mix</button></div>
-      </div>
-
-      <div class="area">
-        <h2>Import Public Spotify Link or Search</h2>
-        <div class="row">
-          <input type="url" id="spUrl" placeholder="https://open.spotify.com/playlist/... or /album/... or /track/...">
-          <button class="sp sm" id="spUrlBtn">Load Link</button>
-        </div>
-        <div class="row">
-          <input type="text" id="spSearchQ" placeholder="Search any song, artist, or album on Spotify…">
-          <button class="sm" id="spSearchBtn">Search</button>
-        </div>
-        <ul class="list" id="spSearchRes"></ul>
-        <h3>Loaded Spotify Station Tracks (<span id="spTrackCount">0</span>)</h3>
-        <ul class="list" id="spTracks"></ul>
-        <div class="msg" id="spMsg"></div>
+        <div class="row"><button class="sp sm" id="vibeGoBtn">Generate Custom Spotify Mix</button></div>
       </div>
     </div>
 
     <!-- YOUTUBE MUSIC -->
     <div id="p-ytm" role="tabpanel" hidden>
-      <div class="area">
-        <h2>YouTube Account (Optional TV Code Sign-In)</h2>
-        <div class="row" style="margin-top:0">
-          <span class="pill yt" id="ytState">Guest Mode (Search, Moods, Charts &amp; Public Playlists Ready)</span>
-          <button class="yt sm" id="ytSignInBtn">Sign In with TV Code</button>
-          <button class="sm" id="ytSignOutBtn" hidden>Sign Out</button>
+      <details class="area fold" id="ytAccountBox" open>
+        <summary>
+          <span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span>YouTube Music Account</span>
+            <span class="pill yt" id="ytState">Guest Mode (Search, Moods &amp; Charts Ready)</span>
+          </span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+        <div class="row">
+          <button class="yt sm" id="ytSignInBtn">Sign In with Google TV Code</button>
+          <button class="sm ghost" id="ytSignOutBtn" hidden>Sign Out</button>
           <select id="ytQuality"><option value="2">High Quality (AAC 256k/128k)</option><option value="1">Standard (AAC 128k)</option><option value="0">Data Saver (AAC 48k)</option></select>
         </div>
-        <div id="ytCodePanel" hidden style="margin-top:10px">
-          <div class="sub">Open <a id="ytVerifyLink" href="https://www.google.com/device" target="_blank" style="color:var(--teal)">https://www.google.com/device</a> on your phone or PC and enter:</div>
-          <div class="codebox" id="ytUserCode">----</div>
-          <div class="sub">Waiting for approval… (checks automatically every 5s)</div>
+        <div id="ytCodePanel" hidden style="margin-top:12px;padding:12px;border-radius:12px;background:rgba(255,71,87,.09);border:1px solid rgba(255,71,87,.32)">
+          <div class="sub">1. Open <a id="ytVerifyLink" href="https://www.google.com/device" target="_blank" style="color:var(--cyan);font-weight:700">google.com/device</a> and enter this code:</div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <div class="codebox" id="ytUserCode">----</div>
+            <button class="sm" id="ytCopyCode" type="button">Copy Code</button>
+          </div>
+          <div class="sub">Waiting for Google approval… (checks automatically every 5s)</div>
         </div>
-      </div>
+      </details>
 
       <div class="area">
-        <h2>My Saved YouTube Music Playlists &amp; Liked Music</h2>
+        <h2>My Saved Playlists &amp; Liked Music</h2>
         <div class="row" style="margin-top:0">
-          <button class="sm" id="ytRefreshPl">Refresh Saved Playlists</button>
+          <button class="sm" id="ytRefreshPl">↻ Refresh</button>
           <button class="yt sm" id="ytLikedBtn">♥ Play Liked Music</button>
         </div>
         <ul class="list" id="ytPlaylists"></ul>
       </div>
 
       <div class="area">
-        <h2>Choose Type of Music — Moods, Genres &amp; Country Charts</h2>
-        <h3>Moods &amp; Driving Vibes</h3>
+        <h2>Search, Playlist URLs &amp; Active Tracks (<span id="ytTrackCount">0</span>)</h2>
+        <div class="row" style="margin-top:0">
+          <input type="text" id="ytSearchQ" placeholder="Search YouTube Music songs, artists, or podcasts…">
+          <select id="ytSearchMode"><option value="songs">Songs</option><option value="podcasts">Podcasts</option><option value="all">All</option></select>
+          <button class="yt sm" id="ytSearchBtn">Search</button>
+        </div>
+        <div class="row">
+          <input type="url" id="ytUrl" placeholder="Paste https://music.youtube.com/playlist?list=... or youtu.be/...">
+          <button class="sm" id="ytUrlBtn">Load URL</button>
+        </div>
+        <div class="msg" id="ytMsg"></div>
+        <ul class="list" id="ytSearchRes"></ul>
+        <h3>Loaded YouTube Music Station Tracks</h3>
+        <ul class="list" id="ytTracks"></ul>
+      </div>
+
+      <div class="area">
+        <h2>Moods, Genres &amp; Country Top Charts</h2>
+        <h3 style="margin-top:6px">Driving Vibes &amp; Moods</h3>
         <div class="chips" id="ytMoodChips"></div>
         <h3>Music Genres, Eras &amp; Podcasts</h3>
         <div class="chips" id="ytGenreChips"></div>
@@ -419,29 +753,12 @@
           <button class="yt sm" id="ytChartBtn">Load Country Top Chart</button>
         </div>
       </div>
-
-      <div class="area">
-        <h2>Search Songs &amp; Podcasts or Paste Playlist URL</h2>
-        <div class="row">
-          <input type="url" id="ytUrl" placeholder="https://music.youtube.com/playlist?list=... or youtu.be/...">
-          <button class="yt sm" id="ytUrlBtn">Load URL</button>
-        </div>
-        <div class="row">
-          <input type="text" id="ytSearchQ" placeholder="Search YouTube Music songs, artists, or podcasts…">
-          <select id="ytSearchMode"><option value="songs">Songs</option><option value="podcasts">Podcasts</option><option value="all">All</option></select>
-          <button class="sm" id="ytSearchBtn">Search</button>
-        </div>
-        <ul class="list" id="ytSearchRes"></ul>
-        <h3>Loaded YouTube Music Station Tracks (<span id="ytTrackCount">0</span>)</h3>
-        <ul class="list" id="ytTracks"></ul>
-        <div class="msg" id="ytMsg"></div>
-      </div>
     </div>
 
     <!-- WORLD WEB RADIO -->
     <div id="p-world" role="tabpanel" hidden>
       <div class="area">
-        <h2>🌍 Browse World Radio by Country</h2>
+        <h2>🌍 Browse World Radio by Country (200+ Countries)</h2>
         <div id="wrCountryPicker">
           <div class="chips" id="wrRegionChips">
             <button class="on" data-reg="all">All Regions</button>
@@ -455,7 +772,7 @@
           </div>
           <div class="row">
             <input type="text" id="wrCountryFilter" placeholder="Filter 200+ countries (e.g. Israel, United States, Japan, Brazil, UK)…">
-            <button class="go sm" id="wrGlobeBtn">🌍 Random Country Station</button>
+            <button class="go sm" id="wrGlobeBtn">🌍 Random Station</button>
           </div>
           <div class="countries" id="wrCountries"></div>
         </div>
@@ -463,7 +780,7 @@
         <div id="wrStationBrowser" hidden>
           <div class="row" style="margin-top:0">
             <button class="sm" id="wrBackCountries">← All Countries</button>
-            <strong id="wrCurCountry" style="font-size:16px;color:var(--sun)"></strong>
+            <strong id="wrCurCountry" style="font-size:16px;color:var(--ink)"></strong>
           </div>
           <div class="chips" id="wrTagChips"></div>
           <div class="row">
@@ -484,7 +801,7 @@
           </div>
           <audio id="wrPreviewAudio" controls hidden></audio>
           <ul class="list" id="wrFound"></ul>
-          <div class="row">
+          <div class="row" style="justify-content:space-between">
             <button class="sm" id="wrPrevPage">← Previous</button>
             <span class="sub" id="wrPageInfo">Page 1</span>
             <button class="sm" id="wrNextPage">Next →</button>
@@ -505,9 +822,12 @@
         </div>
       </div>
 
-      <details class="area">
-        <summary><strong style="color:var(--teal);cursor:pointer">📻 Classic GTA Radio Stations (gtaradio.net)</strong></summary>
-        <p class="note">Add classic stations from GTA III, Vice City, San Andreas, GTA IV &amp; GTA V straight to your GTA VI radio wheel.</p>
+      <details class="area fold">
+        <summary>
+          <span>📻 Classic GTA Radio Stations (gtaradio.net)</span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+        <p class="note">Import classic stations from GTA III, Vice City, San Andreas, GTA IV &amp; GTA V straight to your GTA VI radio wheel.</p>
         <div class="row"><button class="sm" id="gtaLoadBtn">Load Classic GTA Stations</button></div>
         <ul class="list" id="gtaList"></ul>
       </details>
@@ -518,7 +838,7 @@
       <div class="area">
         <h2>Local PS5, USB, SMB, Web Folder, Jellyfin &amp; DLNA Music</h2>
         <div class="row" style="margin-top:0">
-          <span class="sub" id="mSummary">0 tracks indexed</span>
+          <span class="pill" id="mSummary">0 tracks indexed</span>
           <button class="sm" data-cmd="rescan">Rescan Library</button>
           <button class="sm" id="netScanBtn">Scan Network Sources</button>
         </div>
@@ -553,7 +873,7 @@
     <div id="p-queue" role="tabpanel" hidden>
       <div class="area">
         <h2>Up Next Queue</h2>
-        <div class="row" style="margin-top:0"><button class="sm" data-cmd="qclear">Clear Queue</button></div>
+        <div class="row" style="margin-top:0"><button class="sm ghost" data-cmd="qclear">Clear Queue</button></div>
         <ul class="list" id="queueList"></ul>
       </div>
       <div class="area">
@@ -565,32 +885,49 @@
 
   <!-- CONTROLS -->
   <details class="card">
-    <summary><h2>DualSense Controls in GTA VI</h2></summary>
+    <summary>
+      <h2>DualSense Controls in GTA VI</h2>
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+    </summary>
     <div class="kgrid">
-      <div class="krow"><span>Open / Close Overlay Menu</span><kbd>L1 + R1 + →</kbd></div>
-      <div class="krow"><span>Switch Tabs (★ / Spotify / YT / World)</span><kbd>L1 / R1</kbd></div>
       <div class="krow"><span>Next / Previous Track (Radio Wheel)</span><kbd>R2 / L2</kbd></div>
       <div class="krow"><span>Switch Source (Radio Wheel)</span><kbd>R3</kbd></div>
       <div class="krow"><span>Volume Down / Up (Radio Wheel)</span><kbd>□ / ○</kbd></div>
       <div class="krow"><span>Global Skip / Pause Anywhere</span><kbd>R3 + ← / → / ↓</kbd></div>
-      <div class="krow"><span>Favorite Track or Station</span><kbd>△</kbd></div>
-      <div class="krow"><span>Seek -10s / +10s (In Menu)</span><kbd>L2 / R2</kbd></div>
-      <div class="krow"><span>In-Game Settings &amp; EQ</span><kbd>OPTIONS</kbd></div>
-      <div class="krow"><span>Show PS5 IP &amp; QR Code</span><kbd>Touchpad</kbd></div>
+      <div class="krow"><span>Open Overlay (fmradio-patched mvfg)</span><kbd>L1 + R1 + →</kbd></div>
+      <div class="krow"><span>Web UI Keyboard Shortcuts</span><kbd>Space · N · P</kbd></div>
     </div>
   </details>
 
   <!-- LOGS -->
   <details class="card" id="logsCard">
-    <summary><h2>Diagnostics &amp; Masked Logs</h2></summary>
+    <summary>
+      <h2>Diagnostics &amp; Masked Logs</h2>
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+    </summary>
     <div class="row">
       <select id="logSel"></select>
-      <button class="sm" id="logRefresh">Refresh</button>
+      <button class="sm" id="logRefresh">↻ Refresh</button>
       <button class="sm" id="logCopy">Copy Log</button>
       <button class="sm" id="logDl">Download</button>
     </div>
     <pre class="logview" id="logView">Open this section to load logs from your PS5…</pre>
   </details>
+</div>
+
+<!-- FLOATING MINI PLAYER -->
+<div class="mini" id="miniBar" aria-label="Mini Player">
+  <div class="art"><span aria-hidden="true">VR</span><img id="miniCover" alt="" hidden></div>
+  <div class="mtxt" id="miniScrollTop" title="Jump to Now Playing">
+    <b id="miniTitle">Ready to tune in…</b>
+    <small id="miniSub">Vice Radio FM</small>
+  </div>
+  <button class="icon-btn" data-cmd="prev" aria-label="Previous"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+  <button class="icon-btn primary" id="miniPauseBtn" aria-label="Play or Pause" style="width:38px;height:38px">
+    <svg id="miniPlayIco" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+    <svg id="miniPauseIco" viewBox="0 0 24 24" fill="currentColor" hidden><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+  </button>
+  <button class="icon-btn" data-cmd="next" aria-label="Next"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
 </div>
 
 <script>
@@ -614,8 +951,9 @@
   const HDR = { "X-Vice-Radio": "1" };
   const $ = id => document.getElementById(id);
   const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const safeName = s => String(s || "").replace(/[=\r\n]/g, " ").trim();
   let DEMO = false, STATE = null, COUNTRIES = [], CUR_CC = "", CUR_COUNTRY_NAME = "", WR_OFF = 0, WR_TAG = "";
-  let YT_POLL = null;
+  let YT_POLL = null, LAST_COVER_KEY = "";
 
   const I18N = {
     en: { dir:"ltr", name:"English", subtitle:"Spotify · YouTube Music · World Radio · GTA VI on PS5", on_air:"On Air", vibe_decks:"Instant Vice Vibe Decks", radio_vol:"Radio volume", foot_vol:"Volume on foot", eq_label:"Equalizer (DSP)", xfade_label:"Crossfade", sleep_label:"Sleep timer", get_out:"When you get out", switches:"Playback" },
@@ -695,7 +1033,7 @@
     el.textContent = msg;
     el.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.hidden = true; }, 4500);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 4200);
   }
   $("toast").onclick = () => { $("toast").hidden = true; };
 
@@ -705,13 +1043,25 @@
     return `${m}:${sec < 10 ? "0" : ""}${sec}`;
   }
 
+  async function withBusy(btn, fn) {
+    if (!btn) return fn();
+    const prev = btn.textContent;
+    btn.disabled = true;
+    try { return await fn(); } finally { btn.disabled = false; if (btn.textContent !== prev) btn.textContent = prev; }
+  }
+
+  function bindEnter(inputId, btnId) {
+    const inp = $(inputId), btn = $(btnId);
+    if (inp && btn) inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); btn.click(); } });
+  }
+
   async function apiGet(path) {
     const r = await fetch(path, { cache: "no-store" });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     return r.json();
   }
   async function apiPost(path, body = "") {
-    if (DEMO) { showToast("Demo mode: command simulated (" + path + ")"); return { ok: true, demo: true }; }
+    if (DEMO) { showToast("Demo mode: simulated " + path); return { ok: true, demo: true, tracks: 25 }; }
     const r = await fetch(path, { method: "POST", headers: HDR, body });
     const txt = await r.text();
     let j = {};
@@ -720,7 +1070,7 @@
     return j;
   }
   async function sendCmd(cmd) {
-    try { await apiPost("/api/cmd", cmd); setTimeout(pollState, 300); } catch (e) { showToast(e.message); }
+    try { await apiPost("/api/cmd", cmd); setTimeout(pollState, 320); } catch (e) { showToast(e.message); }
   }
 
   /* Language selector */
@@ -747,10 +1097,27 @@
     apply();
   }
 
+  /* Floating Mini Player on scroll */
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(ents => {
+      $("miniBar").classList.toggle("show", !ents[0].isIntersecting);
+    }, { threshold: 0.15 }).observe($("nowcard"));
+  }
+  $("miniScrollTop").onclick = () => $("nowcard").scrollIntoView({ behavior: "smooth", block: "start" });
+
+  /* Keyboard shortcuts (when not typing) */
+  document.addEventListener("keydown", e => {
+    const tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code === "Space") { e.preventDefault(); $("pauseBtn").click(); }
+    else if (e.key === "n" || e.key === "N") sendCmd("next");
+    else if (e.key === "p" || e.key === "P") sendCmd("prev");
+  });
+
   /* Tabs */
-  document.querySelectorAll(".tabs button").forEach(btn => {
+  document.querySelectorAll(".tabs-wrap button").forEach(btn => {
     btn.onclick = () => {
-      document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b === btn ? "true" : "false"));
+      document.querySelectorAll(".tabs-wrap button").forEach(b => b.setAttribute("aria-selected", b === btn ? "true" : "false"));
       document.querySelectorAll("[role=tabpanel]").forEach(p => { p.hidden = p.id !== btn.getAttribute("aria-controls"); });
       if (btn.id === "tab-wr" && !COUNTRIES.length) loadCountries();
       if (btn.id === "tab-fv") loadFavs();
@@ -761,7 +1128,13 @@
 
   /* Transport & Audio Settings */
   document.querySelectorAll("[data-cmd]").forEach(b => { b.onclick = () => sendCmd(b.dataset.cmd); });
-  $("pauseBtn").onclick = () => sendCmd(STATE && STATE.paused ? "resume" : "pause");
+  const togglePause = () => sendCmd(STATE && STATE.paused ? "resume" : "pause");
+  $("pauseBtn").onclick = $("miniPauseBtn").onclick = togglePause;
+  $("nowFavBtn").onclick = () => {
+    if (!STATE || STATE.folder < 0) return;
+    sendCmd(`fav ${STATE.folder} ${Math.max(0, STATE.pos || 0)}`);
+    showToast("Toggled favorite");
+  };
   $("globeBtn").onclick = $("wrGlobeBtn").onclick = () => { sendCmd("globe"); showToast("🌍 Hopping to a random station on Earth…"); };
   const bindRange = (id, outId, cmd) => {
     const el = $(id), out = $(outId);
@@ -789,28 +1162,26 @@
 
   /* Instant Vibe Decks */
   document.querySelectorAll("[data-deck]").forEach(b => {
-    b.onclick = async () => {
+    b.onclick = () => withBusy(b, async () => {
       const d = b.dataset.deck;
       if (d === "globe") { sendCmd("globe"); showToast("🌍 Globe Hopper activated!"); return; }
       const [src, id] = d.split(":");
       try {
+        if (id === "night-drive") await sendCmd("eq vice");
+        else if (id === "high-energy") await sendCmd("eq bass");
+        else if (id === "sunset") await sendCmd("xfade 4");
+        else if (id === "throwback-80") await sendCmd("eq vintage");
         if (src === "sp") {
-          if (id === "night-drive") await sendCmd("eq vice");
-          if (id === "high-energy") await sendCmd("eq bass");
-          if (id === "throwback-80") await sendCmd("eq vintage");
           const r = await apiPost("/api/spotify/load_mood", id);
-          showToast(`Spotify deck loaded (${r.tracks || 30} tracks) — tuning in!`);
-          await sendCmd("goto 0 0");
-          loadSpotifyTracks();
+          showToast(`Playing ${r.source || id} (${r.tracks || 25} tracks)`);
+          setTimeout(() => { loadSpotifyTracks(); pollState(); }, 350);
         } else {
-          if (id === "sunset") await sendCmd("xfade 4");
           const r = await apiPost("/api/ytm/load_mood", id + "\nUS");
-          showToast(`YouTube Music deck loaded (${r.tracks || 30} tracks) — tuning in!`);
-          await sendCmd("goto 1 0");
-          loadYtmTracks();
+          showToast(`Playing ${r.source || id} (${r.tracks || 25} tracks)`);
+          setTimeout(() => { loadYtmTracks(); pollState(); }, 350);
         }
       } catch (e) { showToast(e.message); }
-    };
+    });
   });
 
   /* ---- SPOTIFY ---- */
@@ -820,15 +1191,14 @@
     items.forEach(it => {
       const b = document.createElement("button");
       b.textContent = it.label;
-      b.onclick = async () => {
+      b.onclick = () => withBusy(b, async () => {
         $("spMsg").textContent = "Loading " + it.label + "…";
         try {
           const r = await apiPost("/api/spotify/load_mood", it.id);
           $("spMsg").textContent = `Loaded ${r.tracks || 25} tracks from ${it.label}!`;
-          sendCmd("goto 0 0");
-          loadSpotifyTracks();
+          setTimeout(() => { loadSpotifyTracks(); pollState(); }, 350);
         } catch (e) { $("spMsg").textContent = e.message; }
-      };
+      });
       (it.group === "genre" ? gc : mc).appendChild(b);
     });
   }
@@ -886,12 +1256,9 @@
   }
 
   async function sha256B64Url(str) {
-    let u8;
-    if (window.crypto && crypto.subtle) {
-      u8 = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str)));
-    } else {
-      u8 = sha256Pure(str);
-    }
+    const u8 = (window.crypto && crypto.subtle)
+      ? new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str)))
+      : sha256Pure(str);
     return btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   }
 
@@ -905,6 +1272,15 @@
     return out;
   }
 
+  function copyText(txt, label) {
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(txt).then(() => showToast(label)).catch(() => showToast("Copy failed"));
+    else {
+      const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select();
+      document.execCommand("copy"); ta.remove(); showToast(label);
+    }
+  }
+
   const SP_HTTPS_RELAY = "https://guygrinberger.github.io/PS5-Vice-Radio-FM/";
   const defaultSpRedir = (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")
     ? (location.origin + location.pathname) : SP_HTTPS_RELAY;
@@ -915,11 +1291,8 @@
     $("spRedirectUri").textContent = v;
     localStorage.setItem("sp_custom_redir", v);
   };
-  $("spCopyRedir").onclick = () => {
-    const v = $("spRedirectInput").value.trim() || defaultSpRedir;
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(() => showToast("Redirect URI copied!"));
-    else { $("spRedirectInput").select(); document.execCommand("copy"); showToast("Redirect URI copied!"); }
-  };
+  $("spCopyRedir").onclick = () => copyText($("spRedirectInput").value.trim() || defaultSpRedir, "Redirect URI copied!");
+  $("ytCopyCode").onclick = () => copyText($("ytUserCode").textContent.trim(), "Google device code copied!");
 
   async function exchangeSpotifyCode(raw, redirOverride) {
     let code = String(raw || "").trim();
@@ -980,63 +1353,64 @@
     await exchangeSpotifyCode(code, redir);
   }
 
-  $("spSaveCfg").onclick = async () => {
+  $("spSaveCfg").onclick = () => withBusy($("spSaveCfg"), async () => {
     try {
       await apiPost("/api/spotify/config", `${$("spClientId").value.trim()}\n${$("spBridge").value.trim()}\n${$("spQuality").value}\n${$("spExplicit").checked?1:0}\n${$("spAutoRadio").checked?1:0}`);
       showToast("Spotify settings saved");
     } catch (e) { showToast(e.message); }
-  };
+  });
   $("spLogoutBtn").onclick = async () => { await apiPost("/api/spotify/logout"); loadSpotifyStatus(); };
-  $("spRefreshPl").onclick = () => loadSpotifyPlaylists();
+  $("spRefreshPl").onclick = () => withBusy($("spRefreshPl"), loadSpotifyPlaylists);
   document.querySelectorAll("[data-sp-lib]").forEach(b => {
-    b.onclick = async () => {
+    b.onclick = () => withBusy(b, async () => {
       const k = b.dataset.spLib;
       const op = k === "liked" ? "load_liked" : k === "recent" ? "load_recent" : "load_top";
       try {
         const r = await apiPost("/api/spotify/" + op, k);
         showToast(`Loaded ${r.tracks || 0} tracks!`);
-        sendCmd("goto 0 0");
-        loadSpotifyTracks();
+        setTimeout(() => { loadSpotifyTracks(); pollState(); }, 350);
       } catch (e) { showToast(e.message); }
-    };
+    });
   });
-  $("vibeGoBtn").onclick = async () => {
+  $("vibeGoBtn").onclick = () => withBusy($("vibeGoBtn"), async () => {
     const body = `${$("vibeGenre").value}\n${$("vibeEnergy").value}\n${$("vibeTempo").value}\n${$("vibeDecade").value}`;
     try {
       const r = await apiPost("/api/spotify/load_vibe", body);
       $("spMsg").textContent = `Custom Vibe Mix ready (${r.tracks || 30} tracks)!`;
-      sendCmd("goto 0 0");
-      loadSpotifyTracks();
+      setTimeout(() => { loadSpotifyTracks(); pollState(); }, 350);
     } catch (e) { $("spMsg").textContent = e.message; }
-  };
-  $("spUrlBtn").onclick = async () => {
+  });
+  $("spUrlBtn").onclick = () => withBusy($("spUrlBtn"), async () => {
     const u = $("spUrl").value.trim();
     if (!u) return;
     try {
       const r = await apiPost("/api/spotify/load_url", u);
       $("spMsg").textContent = `Imported ${r.tracks || 0} tracks from Spotify URL!`;
-      sendCmd("goto 0 0");
-      loadSpotifyTracks();
+      setTimeout(() => { loadSpotifyTracks(); pollState(); }, 350);
     } catch (e) { $("spMsg").textContent = e.message; }
-  };
-  $("spSearchBtn").onclick = async () => {
+  });
+  $("spSearchBtn").onclick = () => withBusy($("spSearchBtn"), async () => {
     const q = $("spSearchQ").value.trim();
     if (!q) return;
     try {
       const rows = await apiPost("/api/spotify/search", q);
       const ul = $("spSearchRes"); ul.innerHTML = "";
-      (Array.isArray(rows) ? rows : []).forEach(r => {
+      if (!Array.isArray(rows) || !rows.length) { ul.innerHTML = "<li class='empty'>No matching Spotify tracks found</li>"; return; }
+      rows.forEach(r => {
         const li = document.createElement("li");
         const uri = r.id && r.id.length === 11 ? `ytm://${r.id}` : `spotify:track:${r.id}|${r.artist||""}|${r.title||""}|${(r.dur||0)*1000}`;
-        const nm = `${r.artist ? r.artist + " - " : ""}${r.title}`;
-        li.innerHTML = `<div class="name"><b>${esc(r.title)}</b><small>${esc(r.artist || "Spotify")}</small></div>
-                        <button class="sm sp">▶ Play</button><button class="sm">+ Queue</button>`;
-        li.querySelectorAll("button")[0].onclick = e => { e.stopPropagation(); sendCmd("playurl " + nm + "=" + uri); };
+        const nm = safeName(`${r.artist ? r.artist + " - " : ""}${r.title}`);
+        li.innerHTML = `<div class="art">${r.art ? `<img src="${esc(r.art)}" onerror="this.remove()" alt="">` : ""}SP</div>
+                        <div class="name"><b>${esc(r.title)}</b><small>${esc(r.artist || "Spotify")}${r.dur ? " · " + fmtTime(r.dur) : ""}</small></div>
+                        <button class="xs sp">▶ Play</button><button class="xs">+ Queue</button>`;
+        li.querySelectorAll("button")[0].onclick = e => { e.stopPropagation(); sendCmd("playurl " + nm + "=" + uri); showToast("Playing " + r.title); };
         li.querySelectorAll("button")[1].onclick = e => { e.stopPropagation(); sendCmd("qadd " + nm + "=" + uri); showToast("Added to Up Next Queue"); };
         ul.appendChild(li);
       });
     } catch (e) { $("spMsg").textContent = e.message; }
-  };
+  });
+  bindEnter("spSearchQ", "spSearchBtn");
+  bindEnter("spUrl", "spUrlBtn");
 
   async function loadSpotifyStatus() {
     if (DEMO) return;
@@ -1044,6 +1418,7 @@
       const s = await apiPost("/api/spotify/status");
       $("spState").textContent = s.connected ? ("Connected" + (s.user ? ": " + s.user : "")) : "Standalone Ready (Not Signed In)";
       $("spLogoutBtn").hidden = !s.connected;
+      if (s.connected) $("spAccountBox").open = false;
       if (s.client_id) $("spClientId").value = s.client_id;
       if (s.bridge) $("spBridge").value = s.bridge;
       $("spQuality").value = String(s.quality ?? 2);
@@ -1058,19 +1433,21 @@
       {id:"demo2",kind:"playlist",name:"Leonida Highway Hip-Hop",sub:"Saved Playlist · 68 tracks"},
       {id:"demo3",kind:"playlist",name:"Late Night Ocean Drive",sub:"Saved Playlist · 35 tracks"}
     ] : await apiPost("/api/spotify/playlists").catch(() => []);
-    (Array.isArray(rows) ? rows : []).forEach(p => {
+    if (!Array.isArray(rows) || !rows.length) { ul.innerHTML = "<li class='empty'>Connect Spotify above to load your Saved Playlists</li>"; return; }
+    rows.forEach(p => {
       const li = document.createElement("li");
-      li.innerHTML = `<div class="art">SP</div><div class="name"><b>${esc(p.name)}</b><small>${esc(p.sub || "")}</small></div><button class="sm sp">Load &amp; Play</button>`;
-      li.querySelector("button").onclick = async e => {
-        e.stopPropagation();
+      li.innerHTML = `<div class="art" style="color:var(--sp)">SP</div><div class="name"><b>${esc(p.name)}</b><small>${esc(p.sub || "")}</small></div><button class="xs sp">▶ Load</button>`;
+      const btn = li.querySelector("button");
+      const loadPl = () => withBusy(btn, async () => {
         const op = p.kind === "liked" ? "load_liked" : p.kind === "recent" ? "load_recent" : p.kind === "top" ? "load_top" : "load_playlist";
         try {
           const r = await apiPost("/api/spotify/" + op, p.id + "\n" + p.name);
           showToast(`Playing ${p.name} (${r.tracks || 0} tracks)`);
-          sendCmd("goto 0 0");
-          loadSpotifyTracks();
+          setTimeout(() => { loadSpotifyTracks(); pollState(); }, 350);
         } catch (err) { showToast(err.message); }
-      };
+      });
+      li.onclick = loadPl;
+      btn.onclick = e => { e.stopPropagation(); loadPl(); };
       ul.appendChild(li);
     });
   }
@@ -1078,8 +1455,10 @@
     const rows = DEMO ? ["Kavinsky - Nightcall", "The Midnight - Sunset", "M83 - Midnight City", "Gunship - Tech Noir"] : await apiGet("/api/spotify/tracks").catch(() => []);
     $("spTrackCount").textContent = rows.length;
     const ul = $("spTracks"); ul.innerHTML = "";
+    if (!rows.length) { ul.innerHTML = "<li class='empty'>Pick a playlist, mood, or vibe to populate your Spotify station</li>"; return; }
     rows.forEach((nm, i) => {
       const li = document.createElement("li");
+      li.dataset.idx = i;
       if (STATE && STATE.folder === 0 && STATE.pos === i) li.classList.add("on");
       li.innerHTML = `<div class="art"><img src="/cover?sp=${i}" onerror="this.remove()" alt="">SP</div><div class="name"><b>${esc(nm)}</b><small>Spotify</small></div><button class="star" title="Favorite">★</button>`;
       li.onclick = () => sendCmd("goto 0 " + i);
@@ -1095,15 +1474,14 @@
     (cat.moods || []).forEach(m => {
       const b = document.createElement("button");
       b.textContent = m.label;
-      b.onclick = async () => {
+      b.onclick = () => withBusy(b, async () => {
         $("ytMsg").textContent = "Loading " + m.label + "…";
         try {
           const r = await apiPost("/api/ytm/load_mood", m.id + "\nUS");
           $("ytMsg").textContent = `Loaded ${r.tracks || 30} tracks from ${m.label}!`;
-          sendCmd("goto 1 0");
-          loadYtmTracks();
+          setTimeout(() => { loadYtmTracks(); pollState(); }, 350);
         } catch (e) { $("ytMsg").textContent = e.message; }
-      };
+      });
       (m.group === "mood" ? mc : gc).appendChild(b);
     });
     (cat.charts || []).forEach(c => {
@@ -1113,7 +1491,7 @@
     });
   }
 
-  $("ytSignInBtn").onclick = async () => {
+  $("ytSignInBtn").onclick = () => withBusy($("ytSignInBtn"), async () => {
     try {
       const r = await apiPost("/api/ytm/auth_start");
       const code = r.user_code || (DEMO ? "DEMO-CODE" : "");
@@ -1138,57 +1516,61 @@
         } catch {}
       }, 5000);
     } catch (e) { showToast(e.message); }
-  };
+  });
   $("ytSignOutBtn").onclick = async () => { await apiPost("/api/ytm/auth_logout"); loadYtmStatus(); };
   $("ytQuality").onchange = () => apiPost("/api/ytm/prefs", `${$("ytQuality").value}\n${$("en-on").checked?1:0}`).catch(()=>{});
-  $("ytRefreshPl").onclick = () => loadYtmPlaylists();
-  $("ytLikedBtn").onclick = async () => {
+  $("ytRefreshPl").onclick = () => withBusy($("ytRefreshPl"), loadYtmPlaylists);
+  $("ytLikedBtn").onclick = () => withBusy($("ytLikedBtn"), async () => {
     try {
       const r = await apiPost("/api/ytm/load_playlist", "LM\nLiked Music");
       showToast(`Loaded ${r.tracks || 0} liked tracks!`);
-      sendCmd("goto 1 0"); loadYtmTracks();
+      setTimeout(() => { loadYtmTracks(); pollState(); }, 350);
     } catch (e) { showToast(e.message); }
-  };
-  $("ytChartBtn").onclick = async () => {
+  });
+  $("ytChartBtn").onclick = () => withBusy($("ytChartBtn"), async () => {
     const cc = $("ytChartCc").value, name = $("ytChartCc").selectedOptions[0].textContent;
     try {
       const r = await apiPost("/api/ytm/load_mood", `chart:${name}\n${cc === "ZZ" ? "US" : cc}`);
       $("ytMsg").textContent = `Loaded ${r.tracks || 30} chart tracks!`;
-      sendCmd("goto 1 0"); loadYtmTracks();
+      setTimeout(() => { loadYtmTracks(); pollState(); }, 350);
     } catch (e) { $("ytMsg").textContent = e.message; }
-  };
-  $("ytUrlBtn").onclick = async () => {
+  });
+  $("ytUrlBtn").onclick = () => withBusy($("ytUrlBtn"), async () => {
     const u = $("ytUrl").value.trim(); if (!u) return;
     try {
       const r = await apiPost("/api/ytm/load_url", u + "\nYouTube Music URL");
       $("ytMsg").textContent = `Loaded ${r.tracks || 0} tracks!`;
-      sendCmd("goto 1 0"); loadYtmTracks();
+      setTimeout(() => { loadYtmTracks(); pollState(); }, 350);
     } catch (e) { $("ytMsg").textContent = e.message; }
-  };
-  $("ytSearchBtn").onclick = async () => {
+  });
+  $("ytSearchBtn").onclick = () => withBusy($("ytSearchBtn"), async () => {
     const q = $("ytSearchQ").value.trim(); if (!q) return;
     try {
       const rows = await apiPost("/api/ytm/search", `${q}\n${$("ytSearchMode").value}`);
       const ul = $("ytSearchRes"); ul.innerHTML = "";
-      (Array.isArray(rows) ? rows : []).forEach(r => {
+      if (!Array.isArray(rows) || !rows.length) { ul.innerHTML = "<li class='empty'>No matching YouTube Music results</li>"; return; }
+      rows.forEach(r => {
         const li = document.createElement("li");
-        const nm = `${r.artist ? r.artist + " - " : ""}${r.title}`;
+        const nm = safeName(`${r.artist ? r.artist + " - " : ""}${r.title}`);
         li.innerHTML = `<div class="art"><img src="${esc(r.thumb)}" onerror="this.remove()" alt="">YT</div>
-                        <div class="name"><b>${esc(r.title)}</b><small>${esc(r.artist || "")} ${r.dur ? "· " + fmtTime(r.dur) : ""}</small></div>
-                        <button class="sm yt">▶ Play</button><button class="sm">+ Queue</button>`;
-        li.querySelectorAll("button")[0].onclick = e => { e.stopPropagation(); sendCmd("playurl " + nm + "=ytm://" + r.id); };
+                        <div class="name"><b>${esc(r.title)}</b><small>${esc(r.artist || "")}${r.dur ? " · " + fmtTime(r.dur) : ""}</small></div>
+                        <button class="xs yt">▶ Play</button><button class="xs">+ Queue</button>`;
+        li.querySelectorAll("button")[0].onclick = e => { e.stopPropagation(); sendCmd("playurl " + nm + "=ytm://" + r.id); showToast("Playing " + r.title); };
         li.querySelectorAll("button")[1].onclick = e => { e.stopPropagation(); sendCmd("qadd " + nm + "=ytm://" + r.id); showToast("Queued on PS5"); };
         ul.appendChild(li);
       });
     } catch (e) { $("ytMsg").textContent = e.message; }
-  };
+  });
+  bindEnter("ytSearchQ", "ytSearchBtn");
+  bindEnter("ytUrl", "ytUrlBtn");
 
   async function loadYtmStatus() {
     if (DEMO) return;
     try {
       const s = await apiPost("/api/ytm/status");
-      $("ytState").textContent = s.signed_in ? "Signed In (Private Playlists & Liked Music Unlocked)" : "Guest Mode (Search, Moods, Charts & Public Playlists Ready)";
+      $("ytState").textContent = s.signed_in ? "Signed In · Private Playlists Unlocked" : "Guest Mode (Search, Moods & Charts Ready)";
       $("ytSignOutBtn").hidden = !s.signed_in;
+      if (s.signed_in) $("ytAccountBox").open = false;
       $("ytQuality").value = String(s.quality ?? 2);
     } catch {}
   }
@@ -1199,17 +1581,20 @@
       {id:"PLdemo1",title:"Midnight Phonk & Drift",sub:"Saved Playlist"},
       {id:"PLdemo2",title:"Miami Beach Chillout",sub:"Saved Playlist"}
     ] : await apiPost("/api/ytm/playlists").catch(() => []);
-    (Array.isArray(rows) ? rows : []).forEach(p => {
+    if (!Array.isArray(rows) || !rows.length) { ul.innerHTML = "<li class='empty'>Sign in with TV Code above to see your Saved Playlists</li>"; return; }
+    rows.forEach(p => {
       const li = document.createElement("li");
-      li.innerHTML = `<div class="art">YT</div><div class="name"><b>${esc(p.title)}</b><small>${esc(p.sub || "")}</small></div><button class="sm yt">Load &amp; Play</button>`;
-      li.querySelector("button").onclick = async e => {
-        e.stopPropagation();
+      li.innerHTML = `<div class="art" style="color:var(--yt)">YT</div><div class="name"><b>${esc(p.title)}</b><small>${esc(p.sub || "")}</small></div><button class="xs yt">▶ Load</button>`;
+      const btn = li.querySelector("button");
+      const loadPl = () => withBusy(btn, async () => {
         try {
           const r = await apiPost("/api/ytm/load_playlist", p.id + "\n" + p.title);
           showToast(`Playing ${p.title} (${r.tracks || 0} tracks)`);
-          sendCmd("goto 1 0"); loadYtmTracks();
+          setTimeout(() => { loadYtmTracks(); pollState(); }, 350);
         } catch (err) { showToast(err.message); }
-      };
+      });
+      li.onclick = loadPl;
+      btn.onclick = e => { e.stopPropagation(); loadPl(); };
       ul.appendChild(li);
     });
   }
@@ -1217,10 +1602,12 @@
     const rows = DEMO ? ["Daft Punk - Nightvision", "Tame Impala - Let It Happen", "Fred again.. - Delilah"] : await apiGet("/api/ytm/tracks").catch(() => []);
     $("ytTrackCount").textContent = rows.length;
     const ul = $("ytTracks"); ul.innerHTML = "";
+    if (!rows.length) { ul.innerHTML = "<li class='empty'>Pick a playlist, mood, or chart to populate your YouTube Music station</li>"; return; }
     rows.forEach((nm, i) => {
       const li = document.createElement("li");
+      li.dataset.idx = i;
       if (STATE && STATE.folder === 1 && STATE.pos === i) li.classList.add("on");
-      li.innerHTML = `<div class="art"><img src="/cover?yt=${i}" onerror="this.remove()" alt="">YT</div><div class="name"><b>${esc(nm)}</b><small>YouTube Music</small></div><button class="star">★</button>`;
+      li.innerHTML = `<div class="art"><img src="/cover?yt=${i}" onerror="this.remove()" alt="">YT</div><div class="name"><b>${esc(nm)}</b><small>YouTube Music</small></div><button class="star" title="Favorite">★</button>`;
       li.onclick = () => sendCmd("goto 1 " + i);
       li.querySelector(".star").onclick = e => { e.stopPropagation(); sendCmd("fav 1 " + i); showToast("Toggled favorite"); };
       ul.appendChild(li);
@@ -1304,28 +1691,28 @@
     fetchCountryStations();
   }
   $("wrBackCountries").onclick = () => {
-    $("wrStationBrowser").hidden = false;
     $("wrStationBrowser").hidden = true;
     $("wrCountryPicker").hidden = false;
     $("wrPreviewAudio").pause();
   };
   $("wrSearchBtn").onclick = () => { WR_OFF = 0; fetchCountryStations(); };
+  bindEnter("wrStationQ", "wrSearchBtn");
   $("wrSort").onchange = $("wrCodec").onchange = () => { WR_OFF = 0; fetchCountryStations(); };
   $("wrPrevPage").onclick = () => { if (WR_OFF >= 30) { WR_OFF -= 30; fetchCountryStations(); } };
   $("wrNextPage").onclick = () => { WR_OFF += 30; fetchCountryStations(); };
 
   async function fetchCountryStations() {
     const ul = $("wrFound");
-    ul.innerHTML = "<li><div class='name'><b>Loading stations from " + esc(CUR_COUNTRY_NAME) + "…</b></div></li>";
+    ul.innerHTML = "<li class='empty'>Loading stations from " + esc(CUR_COUNTRY_NAME) + "…</li>";
     const sort = $("wrSort").value, codec = $("wrCodec").value, q = $("wrStationQ").value.trim();
     $("wrPageInfo").textContent = `Page ${Math.floor(WR_OFF / 30) + 1}`;
     let rows = [];
     try {
       if (DEMO) {
         const u = `https://de1.api.radio-browser.info/json/stations/search?limit=30&offset=${WR_OFF}&hidebroken=true&countrycode=${encodeURIComponent(CUR_CC)}&order=${encodeURIComponent(sort)}&reverse=${sort==="name"?"false":"true"}` +
-                  (WR_TAG ? `&tag=${encodeURIComponent(WR_TAG)}` : "") + (q ? `&name=${encodeURIComponent(q)}` : "") + (codec ? `&codec=${encodeURIComponent(codec)}` : "");
+                  (WR_TAG ? `&tag=${encodeURIComponent(WR_TAG)}` : "") + (q ? `&name=${encodeURIComponent(q)}` : "") + (codec === "MP3" ? "&codec=MP3" : "");
         const raw = await apiGet(u);
-        rows = raw.filter(r => !r.codec || /mp3|aac/i.test(r.codec)).map(r => ({
+        rows = raw.filter(r => !r.codec || (codec === "AAC" ? /^aac/i.test(r.codec) : /mp3|aac/i.test(r.codec))).map(r => ({
           name: r.name, genre: (r.tags || "").split(",")[0], cc: r.countrycode, codec: r.codec || "MP3",
           bitrate: r.bitrate || 0, url: r.url_resolved || r.url, icon: r.favicon || ""
         }));
@@ -1333,29 +1720,26 @@
         const u = `/api/radio/stations?cc=${encodeURIComponent(CUR_CC)}&tag=${encodeURIComponent(WR_TAG)}&sort=${encodeURIComponent(sort)}&q=${encodeURIComponent(q)}&codec=${encodeURIComponent(codec)}&offset=${WR_OFF}&limit=30`;
         rows = await apiGet(u);
       }
-    } catch (e) { ul.innerHTML = `<li><div class='name'><b>Error: ${esc(e.message)}</b></div></li>`; return; }
+    } catch (e) { ul.innerHTML = `<li class='empty'>Error: ${esc(e.message)}</li>`; return; }
 
     ul.innerHTML = "";
-    if (!rows.length) { ul.innerHTML = "<li><div class='name'><b>No stations matched this filter.</b></div></li>"; return; }
+    if (!rows.length) { ul.innerHTML = "<li class='empty'>No stations matched this filter.</li>"; return; }
     rows.forEach(s => {
       const li = document.createElement("li");
       const meta = [s.genre, s.codec, s.bitrate ? s.bitrate + "k" : ""].filter(Boolean).join(" · ");
       li.innerHTML = `<div class="art">${s.icon ? `<img src="${esc(s.icon)}" onerror="this.remove()" alt="">` : ""}${ccFlag(s.cc || CUR_CC)}</div>
                       <div class="name"><b>${esc(s.name)}</b><small>${esc(meta || CUR_COUNTRY_NAME)}</small></div>
-                      <button class="sm" title="Preview in browser">▶</button>
-                      <button class="sm go" title="Play now on PS5">PS5</button>
-                      <button class="sm" title="Save to My Stations">+ Save</button>`;
+                      <button class="xs ghost" title="Preview in browser">▶</button>
+                      <button class="xs go" title="Play now on PS5">PS5</button>
+                      <button class="xs" title="Save to My Stations">+ Save</button>`;
       const btns = li.querySelectorAll("button");
       btns[0].onclick = e => {
         e.stopPropagation();
         const a = $("wrPreviewAudio");
         a.hidden = false; a.src = s.url; a.play().catch(() => showToast("Browser cannot play this stream directly — try PS5 button!"));
       };
-      btns[1].onclick = e => { e.stopPropagation(); sendCmd(`playurl ${s.name}=${s.url}`); showToast("Playing " + s.name + " on PS5!"); };
-      btns[2].onclick = async e => {
-        e.stopPropagation();
-        await saveNewStation(s.name, s.genre || CUR_CC, s.url, s.icon);
-      };
+      btns[1].onclick = e => { e.stopPropagation(); sendCmd(`playurl ${safeName(s.name)}=${s.url}`); showToast("Playing " + s.name + " on PS5!"); };
+      btns[2].onclick = e => { e.stopPropagation(); withBusy(btns[2], () => saveNewStation(s.name, s.genre || CUR_CC, s.url, s.icon)); };
       ul.appendChild(li);
     });
   }
@@ -1375,22 +1759,24 @@
     } catch (e) { showToast(e.message); }
   }
 
-  $("stAddBtn").onclick = () => {
+  $("stAddBtn").onclick = () => withBusy($("stAddBtn"), async () => {
     const n = $("stName").value.trim(), g = $("stGenre").value.trim(), u = $("stUrl").value.trim();
     if (!n || !u) { showToast("Enter station name and stream URL"); return; }
-    saveNewStation(n, g, u, "");
-  };
+    await saveNewStation(n, g, u, "");
+  });
+  bindEnter("stUrl", "stAddBtn");
 
   function renderSavedStations(stations) {
     $("stCount").textContent = stations.length;
     const ul = $("savedStations"); ul.innerHTML = "";
+    if (!stations.length) { ul.innerHTML = "<li class='empty'>No saved stations yet — browse any country above and click + Save</li>"; return; }
     const stFirst = STATE ? (STATE.st_first || 3) : 3;
     stations.forEach((s, i) => {
       const li = document.createElement("li");
       if (STATE && STATE.folder === stFirst + i) li.classList.add("on");
       li.innerHTML = `<div class="art"><img src="/icon?n=${i}" onerror="this.remove()" alt="">FM</div>
                       <div class="name"><b>${esc(s.name)}</b><small>${esc(s.genre || s.url)}</small></div>
-                      <button class="star">★</button><button class="sm">✕</button>`;
+                      <button class="star" title="Favorite">★</button><button class="xs ghost" title="Remove">✕</button>`;
       li.onclick = () => sendCmd("cat " + (stFirst + i));
       li.querySelector(".star").onclick = e => { e.stopPropagation(); sendCmd(`fav ${stFirst + i} 0`); showToast("Toggled favorite"); };
       li.querySelectorAll("button")[1].onclick = async e => {
@@ -1404,8 +1790,8 @@
     });
   }
 
-  $("gtaLoadBtn").onclick = async () => {
-    const ul = $("gtaList"); ul.innerHTML = "<li><div class='name'><b>Loading gtaradio.net…</b></div></li>";
+  $("gtaLoadBtn").onclick = () => withBusy($("gtaLoadBtn"), async () => {
+    const ul = $("gtaList"); ul.innerHTML = "<li class='empty'>Loading gtaradio.net…</li>";
     try {
       const r = await fetch(DEMO ? "https://gtaradio.net/streaming" : "/api/gtaradio?u=list");
       const txt = await r.text();
@@ -1417,18 +1803,18 @@
         const url = (lines[i + 1] || "").trim();
         if (!url.startsWith("http")) continue;
         const li = document.createElement("li");
-        li.innerHTML = `<div class="art">GTA</div><div class="name"><b>${esc(name)}</b><small>${esc(url)}</small></div><button class="sm go">+ Save</button>`;
+        li.innerHTML = `<div class="art">GTA</div><div class="name"><b>${esc(name)}</b><small>${esc(url)}</small></div><button class="xs go">+ Save</button>`;
         li.querySelector("button").onclick = e => { e.stopPropagation(); saveNewStation(name, "GTA Classic", url, ""); };
         ul.appendChild(li);
       }
-    } catch { ul.innerHTML = "<li><div class='name'><b>gtaradio.net available on PS5 via /api/gtaradio</b></div></li>"; }
-  };
+    } catch { ul.innerHTML = "<li class='empty'>gtaradio.net available on PS5 via /api/gtaradio</li>"; }
+  });
 
   /* ---- MUSIC, NET, SOUNDCLOUD, FAVORITES, QUEUE, LOGS ---- */
   async function loadFavs() {
     const ul = $("favList"); ul.innerHTML = "";
     const rows = DEMO ? [{kind:3,name:"Kavinsky - Nightcall",sub:"Vice Night Drive",src:"Spotify",f:0,n:0}] : await apiGet("/api/favs").catch(() => []);
-    if (!rows.length) { ul.innerHTML = "<li><div class='name'><b>No favorites yet — click ★ on any track or station!</b></div></li>"; return; }
+    if (!rows.length) { ul.innerHTML = "<li class='empty'>No favorites yet — click ★ on any track or station!</li>"; return; }
     rows.forEach((f, i) => {
       const li = document.createElement("li");
       li.innerHTML = `<div class="art">★</div><div class="name"><b>${esc(f.name)}</b><small>${esc([f.sub, f.src].filter(Boolean).join(" · "))}</small></div><button class="star" aria-pressed="true">★</button>`;
@@ -1448,7 +1834,7 @@
       const sul = $("netSources"); sul.innerHTML = "";
       (Array.isArray(srcs) ? srcs : []).forEach((s, i) => {
         const li = document.createElement("li");
-        li.innerHTML = `<div class="name"><b>${esc(s.name || s.url)}</b><small>${esc(s.url)}</small></div><button class="sm">Remove</button>`;
+        li.innerHTML = `<div class="name"><b>${esc(s.name || s.url)}</b><small>${esc(s.url)}</small></div><button class="xs ghost">Remove</button>`;
         li.querySelector("button").onclick = async () => { await apiPost("/api/net/del", String(i)); loadMusic(); };
         sul.appendChild(li);
       });
@@ -1457,9 +1843,9 @@
   function renderMusic() {
     const q = $("mFilter").value.trim().toLowerCase(), ul = $("musicList"); ul.innerHTML = "";
     const mf = STATE ? STATE.music : 4;
-    MUSIC_ROWS.forEach((r, i) => {
-      const text = r.join(" ").toLowerCase();
-      if (q && !text.includes(q)) return;
+    const filtered = MUSIC_ROWS.map((r, i) => [r, i]).filter(([r]) => !q || r.join(" ").toLowerCase().includes(q));
+    if (!filtered.length) { ul.innerHTML = "<li class='empty'>No local or network music tracks found</li>"; return; }
+    filtered.forEach(([r, i]) => {
       const li = document.createElement("li");
       li.innerHTML = `<div class="art">♪</div><div class="name"><b>${esc(r[0])}</b><small>${esc([r[2], r[3], r[5]].filter(Boolean).join(" · "))}</small></div><button class="star">★</button>`;
       li.onclick = () => sendCmd(`goto ${mf} ${i}`);
@@ -1468,10 +1854,10 @@
     });
   }
   $("mFilter").oninput = renderMusic;
-  $("netAddBtn").onclick = async () => {
+  $("netAddBtn").onclick = () => withBusy($("netAddBtn"), async () => {
     await apiPost("/api/net/add", `${$("netAddr").value.trim()}\n${$("netUser").value.trim()}\n${$("netPass").value}\n${$("netLabel").value.trim()}`).catch(e => showToast(e.message));
     loadMusic();
-  };
+  });
   $("netScanBtn").onclick = () => apiPost("/api/net/scan").then(() => showToast("Scanning network sources…")).catch(e => showToast(e.message));
   $("scAddBtn").onclick = async () => {
     const u = $("scUrl").value.trim(); if (!u) return;
@@ -1484,14 +1870,14 @@
   async function loadQueueHistory() {
     const q = DEMO ? ["The Midnight - Los Angeles", "FM-84 - Running in the Night"] : await apiGet("/api/queue").catch(() => []);
     const h = DEMO ? ["Kavinsky - Nightcall", "Galgalatz (IL)", "Daft Punk - Voyager"] : await apiGet("/api/history").catch(() => []);
-    const qul = $("queueList"); qul.innerHTML = q.length ? "" : "<li><div class='name'><b>Queue is empty — search any Spotify or YouTube Music song and click + Queue</b></div></li>";
+    const qul = $("queueList"); qul.innerHTML = q.length ? "" : "<li class='empty'>Queue is empty — search any Spotify or YouTube Music track and click + Queue</li>";
     q.forEach((nm, i) => {
       const li = document.createElement("li");
-      li.innerHTML = `<div class="name"><b>${esc(nm)}</b><small>Up Next #${i+1}</small></div><button class="sm">✕</button>`;
+      li.innerHTML = `<div class="name"><b>${esc(nm)}</b><small>Up Next #${i+1}</small></div><button class="xs ghost">✕</button>`;
       li.querySelector("button").onclick = () => { sendCmd("qdel " + i); setTimeout(loadQueueHistory, 300); };
       qul.appendChild(li);
     });
-    const hul = $("histList"); hul.innerHTML = h.length ? "" : "<li><div class='name'><b>No playback history yet</b></div></li>";
+    const hul = $("histList"); hul.innerHTML = h.length ? "" : "<li class='empty'>No playback history yet</li>";
     h.forEach(nm => {
       const li = document.createElement("li");
       li.innerHTML = `<div class="name"><b>${esc(nm)}</b></div>`;
@@ -1501,7 +1887,7 @@
 
   /* Logs */
   async function loadLogs() {
-    if (DEMO) { $("logView").textContent = "sys: Vice Radio FM 1.1.0 (min PS5 FW 14.42, min GTA VI 1.003)\nsys: firmware 14.42 (meets min 14.42)\nsys: game PPSA01547 version 01.003.001 (meets min 1.003)\ngame: eboot.bin runtime base 0x53510000\ngame: native mixer active at 0x71000000\nweb: listening on port 9180"; return; }
+    if (DEMO) { $("logView").textContent = "sys: Vice Radio FM 1.2.0 (min PS5 FW 14.42, min GTA VI 1.003)\nsys: firmware 14.42 (meets min 14.42)\nsys: game PPSA01547 version 01.003.001 (meets min 1.003)\ngame: eboot.bin runtime base 0x53510000\ngame: native mixer active at 0x71000000\nweb: listening on port 9180"; return; }
     const logs = await apiGet("/api/logs").catch(() => []);
     const sel = $("logSel"); sel.innerHTML = "";
     logs.forEach(l => { const o = document.createElement("option"); o.value = l.name; o.textContent = `${l.name} (${Math.ceil(l.size/1024)} KB)`; sel.appendChild(o); });
@@ -1514,8 +1900,47 @@
   $("logsCard").ontoggle = () => { if ($("logsCard").open) loadLogs(); };
   $("logSel").onchange = () => viewLog($("logSel").value);
   $("logRefresh").onclick = loadLogs;
-  $("logCopy").onclick = () => navigator.clipboard.writeText($("logView").textContent).then(() => showToast("Log copied!"));
+  $("logCopy").onclick = () => copyText($("logView").textContent, "Log copied!");
   $("logDl").onclick = () => { if ($("logSel").value) location.href = "/api/log?name=" + encodeURIComponent($("logSel").value) + "&download=1"; };
+
+  /* Live cover art resolver for Hero & Mini Player */
+  function updateCover(s) {
+    const key = `${s.folder}:${s.pos}:${s.now}`;
+    if (key === LAST_COVER_KEY) return;
+    LAST_COVER_KEY = key;
+    let url = "";
+    if (!DEMO) {
+      const stFirst = s.st_first || 3;
+      if (s.folder === 0 && s.pos >= 0) url = `/cover?sp=${s.pos}`;
+      else if (s.folder === 1 && s.pos >= 0) url = `/cover?yt=${s.pos}`;
+      else if (s.folder === 2 && s.pos >= 0) url = `/cover?n=${s.pos}`;
+      else if (s.folder >= stFirst && s.folder < (s.music || 999)) url = `/icon?n=${s.folder - stFirst}`;
+      else if (s.folder === s.music && s.pos >= 0) url = `/cover?m=${s.pos}`;
+    }
+    for (const img of [$("cover"), $("miniCover")]) {
+      if (!url) { img.hidden = true; img.removeAttribute("src"); continue; }
+      img.onload = () => { img.hidden = false; };
+      img.onerror = () => { img.hidden = true; };
+      img.src = url;
+    }
+  }
+
+  function syncActiveTrackRows(s) {
+    const syncList = (ulId, folderIdx) => {
+      document.querySelectorAll(`#${ulId} li[data-idx]`).forEach(li => {
+        li.classList.toggle("on", s.folder === folderIdx && Number(li.dataset.idx) === s.pos);
+      });
+    };
+    syncList("spTracks", 0);
+    syncList("ytTracks", 1);
+  }
+
+  function applyPlayPauseIcons(isPaused) {
+    $("playIco").toggleAttribute("hidden", !isPaused);
+    $("pauseIco").toggleAttribute("hidden", isPaused);
+    $("miniPlayIco").toggleAttribute("hidden", !isPaused);
+    $("miniPauseIco").toggleAttribute("hidden", isPaused);
+  }
 
   /* Polling PS5 state */
   async function pollState() {
@@ -1524,14 +1949,30 @@
       DEMO = false;
       $("demoBanner").hidden = true;
       STATE = s;
-      $("verBadge").textContent = "v" + (s.version || "1.1.0");
-      $("nowTitle").textContent = s.now || "Nothing playing";
-      $("nowSub").textContent = s.paused ? "Paused" : s.audible ? "Playing in GTA VI" : s.hook ? "Hooked in GTA VI — select Vice Radio in car" : "Waiting for GTA VI radio";
+      $("verBadge").textContent = "v" + (s.version || "1.2.0");
+      const title = s.now || "Nothing playing";
+      const sub = s.paused ? "Paused" : s.audible ? "Playing in GTA VI" : s.hook ? "Hooked in GTA VI — select Vice Radio in car" : "Waiting for GTA VI radio";
+      $("nowTitle").textContent = $("miniTitle").textContent = title;
+      $("nowSub").textContent = $("miniSub").textContent = sub;
       $("nowcard").classList.toggle("paused", !!s.paused || !s.audible);
+      applyPlayPauseIcons(!!s.paused);
+      $("nowFavBtn").classList.toggle("starred", !!s.infavs);
+
+      const pill = $("gameStatusPill");
+      pill.className = "pill " + (s.audible ? "live" : s.hook ? "hook" : "warn");
+      $("gameStatusTxt").textContent = s.audible ? "Live in GTA VI" : s.hook ? "Hooked in GTA VI" : "Waiting for GTA VI";
+
       $("codecBadge").textContent = s.codec || "PCM 48kHz";
       $("offlineBadge").hidden = !s.offline;
       if (s.sleep > 0) { $("sleepBadge").hidden = false; $("sleepBadge").textContent = "Sleep: " + Math.ceil(s.sleep / 60) + "m"; }
       else $("sleepBadge").hidden = true;
+
+      const eqLabels = { flat:"Flat", bass:"Bass Boost", vice:"Vice Night", vocal:"Vocal", treble:"Treble+", vintage:"Vintage Car" };
+      const sumParts = ["EQ: " + (eqLabels[s.eq] || "Flat")];
+      if (s.xfade > 0) sumParts.push(s.xfade + "s Fade");
+      if (s.shuffle) sumParts.push("Shuffle");
+      $("dspSummary").textContent = sumParts.join(" · ");
+
       if (s.dur > 0) {
         $("prog").hidden = false;
         $("p-at").textContent = fmtTime(s.elapsed);
@@ -1546,6 +1987,8 @@
       $("sh-on").checked = !!s.shuffle; $("sh-off").checked = !s.shuffle;
       $("en-on").checked = s.endless !== false; $("en-off").checked = s.endless === false;
       $("nt-on").checked = !!s.notify; $("nt-off").checked = !s.notify;
+      updateCover(s);
+      syncActiveTrackRows(s);
       renderSavedStations(s.stations || []);
       const scul = $("scList"); scul.innerHTML = "";
       (s.profiles || []).forEach(u => { const li = document.createElement("li"); li.innerHTML = `<div class="name"><b>${esc(u)}</b></div>`; scul.appendChild(li); });
@@ -1553,9 +1996,14 @@
       if (!DEMO) {
         DEMO = true;
         $("demoBanner").hidden = false;
-        STATE = { version:"1.0.0", now:"Kavinsky - Nightcall", paused:false, audible:true, vol:70, fvol:40, dur:258, elapsed:92, eq:"vice", xfade:2, codec:"AAC 128k", folder:0, pos:0, st_first:3, stations:[{name:"Galgalatz",genre:"Pop · IL",url:"https://glzwizzlv.bynetcdn.com/glglz_mp3"},{name:"SomaFM Groove Salad",genre:"Chillout · US",url:"https://ice2.somafm.com/groovesalad-128-mp3"}] };
-        $("nowTitle").textContent = STATE.now;
-        $("nowSub").textContent = "Spotify · Vice Night Drive (Demo Preview)";
+        STATE = { version:"1.2.0", now:"Kavinsky - Nightcall", paused:false, audible:true, hook:true, vol:70, fvol:40, dur:258, elapsed:92, eq:"vice", xfade:2, codec:"AAC 128k", folder:0, pos:0, st_first:3, stations:[{name:"Galgalatz",genre:"Pop · IL",url:"https://glzwizzlv.bynetcdn.com/glglz_mp3"},{name:"SomaFM Groove Salad",genre:"Chillout · US",url:"https://ice2.somafm.com/groovesalad-128-mp3"}] };
+        $("nowTitle").textContent = $("miniTitle").textContent = STATE.now;
+        $("nowSub").textContent = $("miniSub").textContent = "Spotify · Vice Night Drive (Demo Preview)";
+        $("nowcard").classList.remove("paused");
+        applyPlayPauseIcons(false);
+        $("gameStatusPill").className = "pill live";
+        $("gameStatusTxt").textContent = "Demo Preview";
+        $("dspSummary").textContent = "EQ: Vice Night · 2s Fade";
         $("codecBadge").textContent = STATE.codec;
         $("prog").hidden = false; $("p-at").textContent = "1:32"; $("p-len").textContent = "4:18"; $("p-fill").style.width = "36%";
         renderSavedStations(STATE.stations);

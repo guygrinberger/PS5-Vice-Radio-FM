@@ -15,8 +15,9 @@ static int field(const char *obj, const char *end, const char *key, char *out, s
     out[0] = 0;
     for (const char *p = obj; p + n < end; p++) {
         if (*p != '"') continue;
-        if (!strncmp(p, pat, (size_t)n) && (p == obj || p[-1] == '{' || p[-1] == ',')) {
+        if (!strncmp(p, pat, (size_t)n) && (p == obj || p[-1] == '{' || p[-1] == ',' || p[-1] == ' ' || p[-1] == '\n' || p[-1] == '\t')) {
             const char *v = p + n;
+            while (v < end && (*v == ' ' || *v == '\t' || *v == '\r' || *v == '\n')) v++;
             size_t o = 0;
             if (*v != '"') {                           /* a number, true, false or null */
                 while (v < end && *v != ',' && *v != '}' && o + 1 < cap) out[o++] = *v++;
@@ -705,26 +706,30 @@ size_t dir_search_json(const char *cc, const char *tag, const char *sort, const 
     char etag[120] = "", eq[160] = "", path[640];
     if (tag && tag[0]) url_enc_q(tag, etag, sizeof etag);
     if (q && q[0]) url_enc_q(q, eq, sizeof eq);
-    const char *cf = (codec && !strcasecmp(codec, "MP3")) ? "&codec=MP3"
-                   : (codec && !strcasecmp(codec, "AAC")) ? "&codec=AAC" : "";
+    int want_aac = (codec && !strcasecmp(codec, "AAC"));
+    const char *cf = (codec && !strcasecmp(codec, "MP3")) ? "&codec=MP3" : "";
+    int fetch_lim = want_aac ? (limit * 3 > 120 ? 120 : limit * 3) : limit;
     snprintf(path, sizeof path,
              "/json/stations/search?limit=%d&offset=%d&hidebroken=true&order=%s&reverse=%s%s%s%s%s%s%s%s",
-             limit, offset, ord, rev ? "true" : "false",
+             fetch_lim, offset, ord, rev ? "true" : "false",
              (cc && cc[0]) ? "&countrycode=" : "", (cc && cc[0]) ? cc : "",
              etag[0] ? "&tag=" : "", etag,
              eq[0] ? "&name=" : "", eq, cf);
 
     char *raw = malloc(384 * 1024);
-    struct dir_row *rows = calloc((size_t)limit, sizeof *rows);
+    struct dir_row *rows = calloc((size_t)fetch_lim, sizeof *rows);
     int n = 0;
     if (raw && rows && ask(path, raw, 384 * 1024, 2, 0) > 0)
-        n = dir_parse(raw, rows, limit);
+        n = dir_parse(raw, rows, fetch_lim);
     free(raw);
 
     size_t o = 0;
     out[o++] = '[';
-    for (int i = 0; i < n && o + 1200 < cap; i++) {
-        o += (size_t)snprintf(out + o, cap - o, "%s{\"name\":", i ? "," : "");
+    int emitted = 0;
+    for (int i = 0; i < n && emitted < limit && o + 1200 < cap; i++) {
+        if (want_aac && strncasecmp(rows[i].codec, "AAC", 3)) continue;
+        o += (size_t)snprintf(out + o, cap - o, "%s{\"name\":", emitted ? "," : "");
+        emitted++;
         o = dir_jesc(out, o, cap, rows[i].name);
         o += (size_t)snprintf(out + o, cap - o, ",\"genre\":");
         o = dir_jesc(out, o, cap, rows[i].genre);

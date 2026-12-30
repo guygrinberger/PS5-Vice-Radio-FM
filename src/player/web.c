@@ -642,7 +642,7 @@ static int cmd_allowed(const char *c) {
                                       "shuffle ", "seek ", "fav ", "eq ", "xfade ", "sleep ", "endless ", "globe", "playurl ",
                                       "qadd ", "qclear", "qdel ", NULL };
     for (int i = 0; ok[i]; i++)
-        if (!strncmp(c, ok[i], strlen(ok[i]))) return strlen(c) < 700;
+        if (!strncmp(c, ok[i], strlen(ok[i]))) return strlen(c) < 1000;
     return 0;
 }
 
@@ -762,12 +762,12 @@ static void serve(int c) {
     } else if (post && !strncmp(path, "/api/spotify/", 13) && web_spotify) {
         char none[1] = "";
         int rn = web_spotify(path + 13, body ? body : none, out, sizeof out);
-        if (rn >= 0 && !strncmp(path + 13, "load_", 5)) ctl("rescan", NULL, 0);
+        if (rn >= 0 && !strncmp(path + 13, "load_", 5)) ctl("rescan 0 0", NULL, 0);
         reply(c, rn < 0 ? "422 Unprocessable Content" : "200 OK", "application/json", out, (size_t)(rn < 0 ? -rn : rn));
     } else if (post && !strncmp(path, "/api/ytm/", 9) && web_ytm) {
         char none[1] = "";
         int rn = web_ytm(path + 9, body ? body : none, out, sizeof out);
-        if (rn >= 0 && !strncmp(path + 9, "load_", 5)) ctl("rescan", NULL, 0);
+        if (rn >= 0 && !strncmp(path + 9, "load_", 5)) ctl("rescan 1 0", NULL, 0);
         reply(c, rn < 0 ? "422 Unprocessable Content" : "200 OK", "application/json", out, (size_t)(rn < 0 ? -rn : rn));
     } else if (post && !strncmp(path, "/api/net/", 9) && web_net) {
         char none[1] = "";

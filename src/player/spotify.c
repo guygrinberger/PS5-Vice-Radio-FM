@@ -11,6 +11,7 @@
 #include "ytmusic.h"
 #include "jsmin.h"
 #ifndef SP_NO_NET
+#include <pthread.h>
 #include "audio_stream.h"
 #endif
 
@@ -435,6 +436,26 @@ static long sp_api_get(const char *dir, const char *path, char *out, size_t cap,
     return http_request(url, hdrs, NULL, out, cap, len);
 }
 
+struct sp_cov_item { char path[400], url[256]; };
+struct sp_cov_batch { int n; struct sp_cov_item items[32]; };
+static void *sp_cover_thread(void *arg) {
+    struct sp_cov_batch *b = arg;
+    char *img = malloc(256 * 1024);
+    void *keep = NULL;
+    for (int i = 0; img && i < b->n; i++) {
+        if (!access(b->items[i].path, F_OK)) continue;
+        size_t ilen = 0;
+        if (http_fetch(&keep, b->items[i].url, img, 256 * 1024, &ilen) == 200 && ilen > 100) {
+            FILE *cf = fopen(b->items[i].path, "wb");
+            if (cf) { fwrite(img, 1, ilen, cf); fclose(cf); chmod(b->items[i].path, 0644); }
+        }
+    }
+    http_keep_close(&keep);
+    free(img);
+    free(b);
+    return NULL;
+}
+
 static int sp_write_list(const char *dir, const char *source_name, const struct sp_track *rows, int n) {
     char path[300], tmp[310], cdir[300];
     snprintf(cdir, sizeof cdir, "%s/spcovers", dir);
@@ -449,15 +470,25 @@ static int sp_write_list(const char *dir, const char *source_name, const struct 
     FILE *fp = fopen(ptmp, "w");
     if (!fl || !fp) { if (fl) fclose(fl); if (fp) fclose(fp); return -1; }
 
+    struct sp_cov_batch *cb = calloc(1, sizeof *cb);
     int written = 0;
     for (int i = 0; i < n && written < SP_MAX_TRACKS; i++) {
         char name[256];
-        if (rows[i].artist[0]) snprintf(name, sizeof name, "%s - %s", rows[i].artist, rows[i].title);
+        int has_distinct_artist = rows[i].artist[0] && strcasecmp(rows[i].artist, rows[i].title) != 0;
+        if (has_distinct_artist) snprintf(name, sizeof name, "%s - %s", rows[i].artist, rows[i].title);
         else snprintf(name, sizeof name, "%s", rows[i].title);
         tidy_col(name);
         fprintf(fl, "%s=spotify:track:%s|%s|%s|%ld\n", name, rows[i].id,
-                rows[i].artist[0] ? rows[i].artist : "Spotify", rows[i].title, rows[i].dur_ms);
-        fprintf(fp, "%s\t%s\t%s\n", rows[i].artist[0] ? rows[i].artist : "Spotify", rows[i].title, source_name);
+                has_distinct_artist ? rows[i].artist : "Spotify", rows[i].title, rows[i].dur_ms);
+        fprintf(fp, "%s\t%s\t%s\n", has_distinct_artist ? rows[i].artist : "Spotify", rows[i].title, source_name);
+        if (cb && cb->n < 32 && rows[i].art[0]) {
+            char safe[256];
+            snprintf(safe, sizeof safe, "%s", name);
+            safe_fn(safe);
+            snprintf(cb->items[cb->n].path, sizeof cb->items[0].path, "%s/%s.jpg", cdir, safe);
+            snprintf(cb->items[cb->n].url, sizeof cb->items[0].url, "%s", rows[i].art);
+            if (access(cb->items[cb->n].path, F_OK)) cb->n++;
+        }
         written++;
     }
     fclose(fl);
@@ -469,26 +500,11 @@ static int sp_write_list(const char *dir, const char *source_name, const struct 
     FILE *fs = fopen(path, "w");
     if (fs) { fprintf(fs, "%s\t%d\n", source_name, written); fclose(fs); }
 
-    char *img = malloc(256 * 1024);
-    void *keep = NULL;
-    for (int i = 0; img && i < written && i < 32; i++) {
-        if (!rows[i].art[0]) continue;
-        char name[256], safe[256], cp[400];
-        if (rows[i].artist[0]) snprintf(name, sizeof name, "%s - %s", rows[i].artist, rows[i].title);
-        else snprintf(name, sizeof name, "%s", rows[i].title);
-        tidy_col(name);
-        snprintf(safe, sizeof safe, "%s", name);
-        safe_fn(safe);
-        snprintf(cp, sizeof cp, "%s/%s.jpg", cdir, safe);
-        if (!access(cp, F_OK)) continue;
-        size_t ilen = 0;
-        if (http_fetch(&keep, rows[i].art, img, 256 * 1024, &ilen) == 200 && ilen > 100) {
-            FILE *cf = fopen(cp, "wb");
-            if (cf) { fwrite(img, 1, ilen, cf); fclose(cf); chmod(cp, 0644); }
-        }
-    }
-    http_keep_close(&keep);
-    free(img);
+    if (cb && cb->n > 0) {
+        pthread_t th;
+        if (!pthread_create(&th, NULL, sp_cover_thread, cb)) pthread_detach(th);
+        else free(cb);
+    } else free(cb);
     return written;
 }
 
