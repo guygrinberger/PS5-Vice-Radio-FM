@@ -39,13 +39,13 @@ In the **Spotify** tab of the Web UI:
 
 ### Option B — Full Account Sign-In (Saved Playlists, Liked Songs, Top Tracks, Recently Played)
 1. Go to the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and create a free app.
-2. Add your PS5 Web UI URL as a **Redirect URI**, e.g.:
+2. Add this **Redirect URI** (Spotify requires `https://` or `http://127.0.0.1`, not LAN HTTP IPs):
    ```
-   http://192.168.1.40:9180/
+   https://guygrinberger.github.io/PS5-Vice-Radio-FM/
    ```
-   *(Match the exact IP & port shown at the top of the Spotify Connect box in the Web UI.)*
-3. Copy your app's **Client ID** (no Client Secret is needed — Vice Radio FM uses secure **OAuth 2.0 PKCE**).
-4. Paste the Client ID in the **Spotify** tab → click **Save** → click **Connect Spotify (PKCE)**.
+   *(The HTTPS GitHub Pages relay forwards Spotify's sign-in code straight back to your PS5 on your local LAN automatically — or you can use `http://127.0.0.1:8888/callback` and paste the callback URL in the Web UI.)*
+3. Copy your app's **Client ID** (no Client Secret is needed — Vice Radio FM uses secure **OAuth 2.0 PKCE** with pure-JS SHA-256 that works over plain LAN HTTP in Chrome, Firefox, and Safari).
+4. Paste the Client ID in the **Spotify** tab → click **Connect Spotify (OAuth PKCE)**.
 5. After approving on Spotify, you return to the PS5 Web UI automatically and all your **Saved Playlists**, **Liked Songs**, **Top Tracks**, and **Recently Played** appear with one-click loading.
 
 ### Playback Modes (Standalone vs. LAN Bridge)

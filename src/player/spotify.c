@@ -606,7 +606,7 @@ int sp_web_op(const char *dir, const char *op, char *body, char *out, size_t cap
         if (f[3][0]) snprintf(a.client_id, sizeof a.client_id, "%s", f[3]);
         if (!a.client_id[0] || !f[0][0] || !f[1][0] || !f[2][0])
             return -snprintf(out, cap, "{\"error\":\"Missing PKCE parameters\"}");
-        char ecode[512], ever[256], eredi[512], req[2048], resp[4096];
+        char ecode[1024], ever[256], eredi[512], req[3072], resp[4096];
         url_enc(f[0], ecode, sizeof ecode);
         url_enc(f[1], ever, sizeof ever);
         url_enc(f[2], eredi, sizeof eredi);
@@ -616,8 +616,16 @@ int sp_web_op(const char *dir, const char *op, char *body, char *out, size_t cap
         const char *hdrs[] = { "Content-Type: application/x-www-form-urlencoded", NULL };
         size_t len = 0;
         long st = http_request("https://accounts.spotify.com/api/token", hdrs, req, resp, sizeof resp, &len);
-        if (st != 200 || !find_jstr_in(resp, resp + len, "access_token", a.access, sizeof a.access))
+        if (st != 200 || !find_jstr_in(resp, resp + len, "access_token", a.access, sizeof a.access)) {
+            char edesc[160] = "";
+            if (!find_jstr_in(resp, resp + len, "error_description", edesc, sizeof edesc))
+                find_jstr_in(resp, resp + len, "error", edesc, sizeof edesc);
+            if (edesc[0]) {
+                for (char *q = edesc; *q; q++) if (*q == '"' || *q == '\\') *q = '\'';
+                return -snprintf(out, cap, "{\"error\":\"Spotify token exchange failed (HTTP %ld: %s)\"}", st, edesc);
+            }
             return -snprintf(out, cap, "{\"error\":\"Spotify token exchange failed (HTTP %ld)\"}", st);
+        }
         find_jstr_in(resp, resp + len, "refresh_token", a.refresh, sizeof a.refresh);
         long exp = find_jlong_in(resp, resp + len, "expires_in", 3500);
         a.expires_at = (long long)time(NULL) + (exp > 120 ? exp : 3500);

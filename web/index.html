@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="darkreader-lock">
-<meta name="vice-radio-version" content="1.1.1">
+<meta name="vice-radio-version" content="1.1.2">
 <title>Vice Radio FM — GTA VI PS5 Custom Radio</title>
 <style>
   :root {
@@ -303,17 +303,28 @@
             <input type="text" id="spClientId" style="width:100%;margin-top:4px" placeholder="Paste Spotify Client ID from developer.spotify.com">
           </div>
           <div>
-            <label class="sub">Optional LAN Spotify Bridge URL (leave blank for Standalone PS5)</label>
-            <input type="url" id="spBridge" style="width:100%;margin-top:4px" placeholder="http://192.168.1.50:8090/stream?uri={uri}">
+            <label class="sub">Spotify Redirect URI (add this exact URL in developer.spotify.com)</label>
+            <div class="row" style="margin-top:4px">
+              <input type="url" id="spRedirectInput" style="flex:1" placeholder="https://guygrinberger.github.io/PS5-Vice-Radio-FM/">
+              <button class="sm" id="spCopyRedir" type="button">Copy</button>
+            </div>
           </div>
         </div>
         <div class="row">
+          <input type="url" id="spBridge" style="flex:1" placeholder="Optional LAN Spotify Bridge URL (leave blank for Standalone PS5)">
           <select id="spQuality"><option value="2">Audio Quality: High (AAC 256k/128k)</option><option value="1">Standard (AAC 128k)</option><option value="0">Data Saver (AAC 48k)</option></select>
           <label class="sub"><input type="checkbox" id="spExplicit" checked> Allow Explicit</label>
           <label class="sub"><input type="checkbox" id="spAutoRadio" checked> Auto-Radio</label>
           <button class="sm" id="spSaveCfg">Save Settings</button>
         </div>
-        <p class="note">Redirect URI for your Spotify Dashboard app: <code id="spRedirectUri"></code>. Even without signing in, all 24 Genres, 12 Moods, Vibe Tuner, Search &amp; public Spotify URLs work standalone on your PS5!</p>
+        <div id="spManualBox" hidden style="margin-top:10px;padding:10px;border-radius:10px;border:1px solid rgba(30,215,96,.35);background:rgba(30,215,96,.08)">
+          <div class="sub">Using a custom loopback Redirect URI (like <code>http://127.0.0.1:8888/callback</code>)? Paste the redirected URL or <code>code</code> below to complete sign-in:</div>
+          <div class="row">
+            <input type="text" id="spManualCode" placeholder="Paste redirected URL (?code=...) or code here">
+            <button class="sp sm" id="spManualFinish" type="button">Finish Sign-In</button>
+          </div>
+        </div>
+        <p class="note">Recommended Redirect URI for your Spotify Dashboard app: <code id="spRedirectUri"></code> (Spotify requires HTTPS or <code>127.0.0.1</code> — our HTTPS GitHub Pages relay forwards the sign-in code right back to your PS5 automatically). Even without signing in, all 24 Genres, 12 Moods, Vibe Tuner, Search &amp; public Spotify URLs work standalone!</p>
       </div>
 
       <div class="area">
@@ -584,6 +595,22 @@
 
 <script>
 (() => {
+  /* HTTPS OAuth relay: when GitHub Pages receives Spotify's redirect (?code=...&state=ps5:http://192.168.x.x:9180/),
+     forward the code straight back to the user's PS5 on the local LAN (only private/loopback origins allowed). */
+  {
+    const q = new URLSearchParams(location.search);
+    const st = q.get("state") || "";
+    if (st.startsWith("ps5:")) {
+      const dest = st.slice(4);
+      const lanOk = /^https?:\/\/(127\.0\.0\.1|localhost|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[a-z0-9-]+\.local)(:\d+)?\/$/i.test(dest);
+      if (lanOk && dest !== location.origin + "/") {
+        const code = q.get("code"), err = q.get("error");
+        const redir = location.origin + location.pathname;
+        if (code) { location.replace(dest + "?code=" + encodeURIComponent(code) + "&sp_redir=" + encodeURIComponent(redir)); return; }
+        if (err)  { location.replace(dest + "?sp_err=" + encodeURIComponent(err)); return; }
+      }
+    }
+  }
   const HDR = { "X-Vice-Radio": "1" };
   const $ = id => document.getElementById(id);
   const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -806,43 +833,151 @@
     });
   }
 
-  async function sha256B64Url(str) {
-    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
-    return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  /* Pure-JS SHA-256 fallback (FIPS 180-4) so Spotify OAuth PKCE works over plain HTTP LAN IPs (http://192.168.x.x:9180)
+     where browsers disable window.crypto.subtle. */
+  function sha256Pure(str) {
+    const bytes = new TextEncoder().encode(str);
+    const K = [
+      0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+      0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+      0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+      0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+      0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+      0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+      0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+      0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+    ];
+    const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    const bitLen = bytes.length * 8;
+    const padLen = ((bytes.length + 9 + 63) >> 6) << 6;
+    const msg = new Uint8Array(padLen);
+    msg.set(bytes);
+    msg[bytes.length] = 0x80;
+    const dv = new DataView(msg.buffer);
+    dv.setUint32(padLen - 8, Math.floor(bitLen / 0x100000000), false);
+    dv.setUint32(padLen - 4, bitLen >>> 0, false);
+    const W = new Uint32Array(64);
+    const rr = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let o = 0; o < padLen; o += 64) {
+      for (let i = 0; i < 16; i++) W[i] = dv.getUint32(o + i * 4, false);
+      for (let i = 16; i < 64; i++) {
+        const s0 = rr(W[i - 15], 7) ^ rr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+        const s1 = rr(W[i - 2], 17) ^ rr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 64; i++) {
+        const S1 = rr(e, 6) ^ rr(e, 11) ^ rr(e, 25);
+        const ch = (e & f) ^ (~e & g);
+        const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+        const S0 = rr(a, 2) ^ rr(a, 13) ^ rr(a, 22);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0;
+        d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+      H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+    }
+    const out = new Uint8Array(32);
+    const odv = new DataView(out.buffer);
+    for (let i = 0; i < 8; i++) odv.setUint32(i * 4, H[i], false);
+    return out;
   }
 
-  $("spRedirectUri").textContent = location.origin + "/";
-  $("spConnectBtn").onclick = async () => {
-    const cid = $("spClientId").value.trim();
-    if (!cid) { showToast("Enter your Spotify App Client ID first (from developer.spotify.com)"); return; }
-    if (!crypto.subtle) { showToast("PKCE requires a browser supporting WebCrypto; use http://localhost or copy Client ID"); return; }
-    await apiPost("/api/spotify/config", `${cid}\n${$("spBridge").value.trim()}\n${$("spQuality").value}\n${$("spExplicit").checked?1:0}\n${$("spAutoRadio").checked?1:0}`);
-    const arr = new Uint8Array(32); crypto.getRandomValues(arr);
-    const verifier = btoa(String.fromCharCode(...arr)).replace(/[^a-zA-Z0-9]/g, "").slice(0, 48);
-    localStorage.setItem("sp_pkce_verifier", verifier);
-    localStorage.setItem("sp_pkce_cid", cid);
-    const challenge = await sha256B64Url(verifier);
-    const scopes = "playlist-read-private playlist-read-collaborative user-library-read user-top-read user-read-recently-played";
-    const u = "https://accounts.spotify.com/authorize?response_type=code&client_id=" + encodeURIComponent(cid) +
-              "&scope=" + encodeURIComponent(scopes) +
-              "&redirect_uri=" + encodeURIComponent(location.origin + "/") +
-              "&code_challenge_method=S256&code_challenge=" + encodeURIComponent(challenge);
-    location.href = u;
+  async function sha256B64Url(str) {
+    let u8;
+    if (window.crypto && crypto.subtle) {
+      u8 = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str)));
+    } else {
+      u8 = sha256Pure(str);
+    }
+    return btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function makePkceVerifier() {
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
+    const arr = new Uint8Array(64);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(arr);
+    else for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+    let out = "";
+    for (let i = 0; i < arr.length; i++) out += chars[arr[i] % chars.length];
+    return out;
+  }
+
+  const SP_HTTPS_RELAY = "https://guygrinberger.github.io/PS5-Vice-Radio-FM/";
+  const defaultSpRedir = (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")
+    ? (location.origin + location.pathname) : SP_HTTPS_RELAY;
+  $("spRedirectInput").value = localStorage.getItem("sp_custom_redir") || defaultSpRedir;
+  $("spRedirectUri").textContent = $("spRedirectInput").value;
+  $("spRedirectInput").oninput = () => {
+    const v = $("spRedirectInput").value.trim() || defaultSpRedir;
+    $("spRedirectUri").textContent = v;
+    localStorage.setItem("sp_custom_redir", v);
+  };
+  $("spCopyRedir").onclick = () => {
+    const v = $("spRedirectInput").value.trim() || defaultSpRedir;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(() => showToast("Redirect URI copied!"));
+    else { $("spRedirectInput").select(); document.execCommand("copy"); showToast("Redirect URI copied!"); }
   };
 
-  async function finishSpotifyPkce() {
-    const q = new URLSearchParams(location.search);
-    const code = q.get("code");
+  async function exchangeSpotifyCode(raw, redirOverride) {
+    let code = String(raw || "").trim();
+    if (code.includes("code=")) {
+      try { code = new URL(code).searchParams.get("code") || code; }
+      catch { const m = code.match(/[?&]code=([^&]+)/); if (m) code = decodeURIComponent(m[1]); }
+    }
     const ver = localStorage.getItem("sp_pkce_verifier");
-    const cid = localStorage.getItem("sp_pkce_cid");
-    if (!code || !ver || !cid) return;
-    history.replaceState({}, "", "/");
+    const cid = localStorage.getItem("sp_pkce_cid") || $("spClientId").value.trim();
+    const redir = redirOverride || localStorage.getItem("sp_pkce_redir") || $("spRedirectInput").value.trim() || defaultSpRedir;
+    if (!code || !ver || !cid) { showToast("Click Connect Spotify first so a PKCE verifier is ready"); return; }
     try {
-      const r = await apiPost("/api/spotify/exchange", `${code}\n${ver}\n${location.origin + "/"}\n${cid}`);
+      const r = await apiPost("/api/spotify/exchange", `${code}\n${ver}\n${redir}\n${cid}`);
+      $("spManualBox").hidden = true;
+      localStorage.removeItem("sp_pkce_verifier");
       showToast("Connected to Spotify" + (r.user ? " as " + r.user : "") + "!");
       loadSpotifyStatus();
       loadSpotifyPlaylists();
     } catch (e) { showToast(e.message); }
+  }
+
+  $("spConnectBtn").onclick = async () => {
+    const cid = $("spClientId").value.trim();
+    if (!cid) { showToast("Enter your Spotify App Client ID first (from developer.spotify.com)"); return; }
+    const redir = $("spRedirectInput").value.trim() || defaultSpRedir;
+    localStorage.setItem("sp_custom_redir", redir);
+    await apiPost("/api/spotify/config", `${cid}\n${$("spBridge").value.trim()}\n${$("spQuality").value}\n${$("spExplicit").checked?1:0}\n${$("spAutoRadio").checked?1:0}`).catch(() => {});
+    const verifier = makePkceVerifier();
+    localStorage.setItem("sp_pkce_verifier", verifier);
+    localStorage.setItem("sp_pkce_cid", cid);
+    localStorage.setItem("sp_pkce_redir", redir);
+    const challenge = await sha256B64Url(verifier);
+    const scopes = "playlist-read-private playlist-read-collaborative user-library-read user-top-read user-read-recently-played";
+    const state = "ps5:" + location.origin + "/";
+    const u = "https://accounts.spotify.com/authorize?response_type=code&client_id=" + encodeURIComponent(cid) +
+              "&scope=" + encodeURIComponent(scopes) +
+              "&redirect_uri=" + encodeURIComponent(redir) +
+              "&state=" + encodeURIComponent(state) +
+              "&code_challenge_method=S256&code_challenge=" + encodeURIComponent(challenge);
+    if (redir.startsWith("http://127.0.0.1") || redir.startsWith("http://localhost")) {
+      $("spManualBox").hidden = false;
+      window.open(u, "_blank");
+      showToast("Approve on Spotify, then paste the 127.0.0.1 callback URL here");
+    } else {
+      location.href = u;
+    }
+  };
+  $("spManualFinish").onclick = () => exchangeSpotifyCode($("spManualCode").value);
+
+  async function finishSpotifyPkce() {
+    const q = new URLSearchParams(location.search);
+    const err = q.get("sp_err") || q.get("error");
+    if (err) { history.replaceState({}, "", "/"); showToast("Spotify sign-in cancelled: " + err); return; }
+    const code = q.get("code");
+    const redir = q.get("sp_redir") || "";
+    if (!code) return;
+    history.replaceState({}, "", "/");
+    await exchangeSpotifyCode(code, redir);
   }
 
   $("spSaveCfg").onclick = async () => {
