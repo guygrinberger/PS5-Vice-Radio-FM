@@ -14,6 +14,7 @@ static uint64_t be64(const uint8_t *p) {
 
 void mp4_index_free(struct mp4_index *idx) {
     if (!idx) return;
+    free(idx->segs);
     free(idx->sample_sizes);
     free(idx->chunk_offsets);
     free(idx->stsc);
@@ -115,6 +116,47 @@ static void parse_stbl(const uint8_t *b, size_t len, struct mp4_index *idx) {
     }
 }
 
+static void parse_sidx(const uint8_t *p, size_t plen, uint64_t box_end, struct mp4_index *idx) {
+    if (plen < 24 || idx->segs) return;
+    uint8_t ver = p[0];
+    uint32_t ts = be32(p + 8);
+    size_t pos = 0;
+    uint64_t first_off = 0;
+    if (ver == 0) {
+        if (plen < 24) return;
+        first_off = be32(p + 16);
+        pos = 20;
+    } else if (ver == 1) {
+        if (plen < 32) return;
+        first_off = be64(p + 20);
+        pos = 28;
+    } else {
+        return;
+    }
+    uint32_t cnt = ((uint32_t)p[pos + 2] << 8) | p[pos + 3];
+    pos += 4;
+    if (!cnt || cnt > 65535u || pos + (size_t)cnt * 12 > plen) return;
+    idx->segs = malloc((size_t)cnt * sizeof(struct mp4_seg));
+    if (!idx->segs) return;
+    uint64_t cur = box_end + first_off;
+    uint64_t total_ticks = 0;
+    for (uint32_t i = 0; i < cnt; i++) {
+        uint32_t rsz = be32(p + pos) & 0x7FFFFFFFu;
+        uint32_t dur = be32(p + pos + 4);
+        pos += 12;
+        idx->segs[i].offset = cur;
+        idx->segs[i].size = rsz;
+        idx->segs[i].dur_ticks = dur;
+        cur += rsz;
+        total_ticks += dur;
+    }
+    idx->seg_count = cnt;
+    idx->sidx_timescale = ts ? ts : idx->timescale;
+    if (!idx->data_start) idx->data_start = box_end + first_off;
+    if (!idx->duration_ms && idx->sidx_timescale && total_ticks)
+        idx->duration_ms = (long)(total_ticks * 1000ULL / idx->sidx_timescale);
+}
+
 static void walk_boxes(const uint8_t *b, size_t len, struct mp4_index *idx, int *is_audio) {
     size_t off = 0;
     uint64_t bsz; uint8_t ty[4]; size_t hsz;
@@ -128,11 +170,20 @@ static void walk_boxes(const uint8_t *b, size_t len, struct mp4_index *idx, int 
             memset(&cand, 0, sizeof cand);
             int aud = 0;
             walk_boxes(p, plen, &cand, &aud);
-            if (aud && cand.asc_len && cand.sample_count && cand.chunk_count && !idx->asc_len) {
+            if (aud && cand.asc_len && !idx->asc_len) {
+                struct mp4_seg *saved_segs = idx->segs;
+                uint32_t saved_sc = idx->seg_count, saved_sts = idx->sidx_timescale;
+                uint64_t saved_ds = idx->data_start;
                 *idx = cand;
+                idx->segs = saved_segs; idx->seg_count = saved_sc;
+                idx->sidx_timescale = saved_sts; idx->data_start = saved_ds;
             } else {
                 mp4_index_free(&cand);
             }
+        } else if (!memcmp(ty, "sidx", 4)) {
+            parse_sidx(p, plen, off + bsz, idx);
+        } else if (!memcmp(ty, "moof", 4)) {
+            if (!idx->data_start) idx->data_start = off;
         } else if (!memcmp(ty, "hdlr", 4) && plen >= 12) {
             if (!memcmp(p + 8, "soun", 4)) *is_audio = 1;
         } else if (!memcmp(ty, "mdhd", 4) && plen >= 20) {
@@ -158,12 +209,18 @@ int mp4_parse_moov(const uint8_t *buf, size_t len, struct mp4_index *idx) {
     memset(idx, 0, sizeof *idx);
     int aud = 0;
     walk_boxes(buf, len, idx, &aud);
-    if (!idx->asc_len || !idx->sample_count || !idx->chunk_count || !idx->stsc_count ||
-        (!idx->const_sample_size && !idx->sample_sizes)) {
-        mp4_index_free(idx);
-        return -1;
+    int monolithic = idx->asc_len && idx->sample_count && idx->chunk_count && idx->stsc_count &&
+                     (idx->const_sample_size || idx->sample_sizes);
+    if (monolithic) {
+        idx->fragmented = 0;
+        return 0;
     }
-    return 0;
+    if (idx->asc_len && (idx->seg_count > 0 || idx->data_start > 0)) {
+        idx->fragmented = 1;
+        return 0;
+    }
+    mp4_index_free(idx);
+    return -1;
 }
 
 int mp4_sample_loc(const struct mp4_index *idx, uint32_t sample_idx, uint64_t *file_off, uint32_t *sample_size) {
@@ -220,6 +277,23 @@ uint32_t mp4_sample_at_ms(const struct mp4_index *idx, long start_ms, long *at_m
     return s;
 }
 
+uint32_t mp4_seg_at_ms(const struct mp4_index *idx, long start_ms, long *at_ms) {
+    if (at_ms) *at_ms = 0;
+    if (!idx || start_ms <= 0 || !idx->seg_count || !idx->sidx_timescale) return 0;
+    uint64_t target = (uint64_t)start_ms * idx->sidx_timescale / 1000ULL;
+    uint64_t ticks = 0;
+    for (uint32_t i = 0; i < idx->seg_count; i++) {
+        if (ticks + idx->segs[i].dur_ticks > target) {
+            if (at_ms) *at_ms = (long)(ticks * 1000ULL / idx->sidx_timescale);
+            return i;
+        }
+        ticks += idx->segs[i].dur_ticks;
+    }
+    uint32_t last = idx->seg_count - 1;
+    if (at_ms) *at_ms = (long)((ticks - idx->segs[last].dur_ticks) * 1000ULL / idx->sidx_timescale);
+    return last;
+}
+
 #ifndef MP4_PURE
 #include <curl/curl.h>
 #include <pthread.h>
@@ -231,12 +305,16 @@ uint32_t mp4_sample_at_ms(const struct mp4_index *idx, long start_ms, long *at_m
 
 #define MP4_RING_FRAMES (48000u * 4u)
 #define MP4_CHUNK_BYTES (256u * 1024u)
+#define MP4_PROBE_FAST  (64u * 1024u)
 #define MP4_HEAD_MAX    (512u * 1024u)
+#define MP4_SEG_MAX     (4u * 1024u * 1024u)
 
 struct mp4_stream {
     char url[2200];
     struct mp4_index idx;
     uint32_t first_sample;
+    uint32_t first_seg;
+    uint64_t total_size;
     NeAACDecHandle dec;
     unsigned rate, ch;
     int16_t *ring;
@@ -304,45 +382,103 @@ static long fetch_range(CURL **keep, const volatile int *alive, const char *url,
 
 static uint32_t ring_have(mp4_stream *m) { return (m->head + MP4_RING_FRAMES - m->tail) % MP4_RING_FRAMES; }
 
+static int mp4_push_aac(void *ud, const uint8_t *aac, uint32_t ssz) {
+    mp4_stream *m = ud;
+    if (!m->alive) return 1;
+    NeAACDecFrameInfo info;
+    int16_t *pcm = NeAACDecDecode(m->dec, &info, (uint8_t *)aac, ssz);
+    if (info.error || !pcm || !info.samples || !info.channels) return 0;
+    uint32_t frames = (uint32_t)(info.samples / info.channels), done = 0;
+    while (done < frames && m->alive) {
+        pthread_mutex_lock(&m->mx);
+        uint32_t room = MP4_RING_FRAMES - 1 - ring_have(m);
+        uint32_t k = (frames - done) < room ? (frames - done) : room;
+        for (uint32_t i = 0; i < k; i++) {
+            for (unsigned c = 0; c < m->ch; c++)
+                m->ring[(size_t)m->head * m->ch + c] = pcm[(size_t)(done + i) * info.channels + (c < info.channels ? c : 0)];
+            m->head = (m->head + 1) % MP4_RING_FRAMES;
+        }
+        if (k) pthread_cond_signal(&m->cv);
+        pthread_mutex_unlock(&m->mx);
+        done += k;
+        if (done < frames) usleep(10000);
+    }
+    return !m->alive;
+}
+
 static void *mp4_thread(void *arg) {
     mp4_stream *m = arg;
     CURL *curl = NULL;
-    uint8_t *win = malloc(MP4_CHUNK_BYTES);
-    uint64_t win_off = 0;
-    size_t win_len = 0;
-    if (!win) goto out;
+    uint8_t *win = NULL;
 
-    for (uint32_t s = m->first_sample; s < m->idx.sample_count && m->alive; s++) {
-        uint64_t foff = 0;
-        uint32_t ssz = 0;
-        if (!mp4_sample_loc(&m->idx, s, &foff, &ssz) || !ssz || ssz > MP4_CHUNK_BYTES) break;
-        if (foff < win_off || foff + ssz > win_off + win_len) {
+    if (m->idx.fragmented && m->idx.seg_count > 0) {
+        /* DASH fMP4 with sidx table (YouTube Music itag 139 / 140 / 141) */
+        size_t cap = 0;
+        for (uint32_t g = m->first_seg; g < m->idx.seg_count && m->alive; g++) {
+            uint64_t off = m->idx.segs[g].offset;
+            uint32_t sz  = m->idx.segs[g].size;
+            if (!sz || sz > MP4_SEG_MAX) break;
+            if (sz > cap) {
+                uint8_t *nb = realloc(win, sz);
+                if (!nb) break;
+                win = nb; cap = sz;
+            }
             size_t got = 0;
-            long st = fetch_range(&curl, &m->alive, m->url, foff, foff + MP4_CHUNK_BYTES - 1, win, MP4_CHUNK_BYTES, &got, NULL);
-            if ((st != 206 && st != 200) || got < ssz) {
-                st = fetch_range(&curl, &m->alive, m->url, foff, foff + MP4_CHUNK_BYTES - 1, win, MP4_CHUNK_BYTES, &got, NULL);
-                if ((st != 206 && st != 200) || got < ssz) break;
+            long st = fetch_range(&curl, &m->alive, m->url, off, off + sz - 1, win, cap, &got, NULL);
+            if ((st != 206 && st != 200) || got < 16) {
+                st = fetch_range(&curl, &m->alive, m->url, off, off + sz - 1, win, cap, &got, NULL);
+                if ((st != 206 && st != 200) || got < 16) break;
             }
-            win_off = foff;
-            win_len = got;
+            if (fmp4_samples(win, got, mp4_push_aac, m) < 0) break;
         }
-        NeAACDecFrameInfo info;
-        int16_t *pcm = NeAACDecDecode(m->dec, &info, win + (size_t)(foff - win_off), ssz);
-        if (info.error || !pcm || !info.samples || !info.channels) continue;
-        uint32_t frames = (uint32_t)(info.samples / info.channels), done = 0;
-        while (done < frames && m->alive) {
-            pthread_mutex_lock(&m->mx);
-            uint32_t room = MP4_RING_FRAMES - 1 - ring_have(m);
-            uint32_t k = (frames - done) < room ? (frames - done) : room;
-            for (uint32_t i = 0; i < k; i++) {
-                for (unsigned c = 0; c < m->ch; c++)
-                    m->ring[(size_t)m->head * m->ch + c] = pcm[(size_t)(done + i) * info.channels + (c < info.channels ? c : 0)];
-                m->head = (m->head + 1) % MP4_RING_FRAMES;
+    } else if (m->idx.fragmented && m->idx.data_start > 0) {
+        /* DASH fMP4 without sidx: stream moof + mdat box pairs sequentially */
+        uint64_t pos = m->idx.data_start;
+        size_t cap = 0;
+        uint8_t hdr[16];
+        while (m->alive && (!m->total_size || pos + 8 <= m->total_size)) {
+            size_t got = 0;
+            long st = fetch_range(&curl, &m->alive, m->url, pos, pos + 7, hdr, 8, &got, NULL);
+            if ((st != 206 && st != 200) || got < 8) break;
+            uint32_t sz1 = be32(hdr);
+            if (sz1 < 8 || sz1 > MP4_SEG_MAX) break;
+            if (memcmp(hdr + 4, "moof", 4)) { pos += sz1; continue; }
+            st = fetch_range(&curl, &m->alive, m->url, pos + sz1, pos + sz1 + 7, hdr + 8, 8, &got, NULL);
+            if ((st != 206 && st != 200) || got < 8) break;
+            uint32_t sz2 = be32(hdr + 8);
+            if (sz2 < 8 || (uint64_t)sz1 + sz2 > MP4_SEG_MAX) break;
+            size_t tot = (size_t)sz1 + sz2;
+            if (tot > cap) {
+                uint8_t *nb = realloc(win, tot);
+                if (!nb) break;
+                win = nb; cap = tot;
             }
-            if (k) pthread_cond_signal(&m->cv);
-            pthread_mutex_unlock(&m->mx);
-            done += k;
-            if (done < frames) usleep(10000);
+            st = fetch_range(&curl, &m->alive, m->url, pos, pos + tot - 1, win, cap, &got, NULL);
+            if ((st != 206 && st != 200) || got < tot) break;
+            if (fmp4_samples(win, got, mp4_push_aac, m) < 0) break;
+            pos += tot;
+        }
+    } else {
+        /* Progressive monolithic MP4/M4A */
+        win = malloc(MP4_CHUNK_BYTES);
+        uint64_t win_off = 0;
+        size_t win_len = 0;
+        if (!win) goto out;
+        for (uint32_t s = m->first_sample; s < m->idx.sample_count && m->alive; s++) {
+            uint64_t foff = 0;
+            uint32_t ssz = 0;
+            if (!mp4_sample_loc(&m->idx, s, &foff, &ssz) || !ssz || ssz > MP4_CHUNK_BYTES) break;
+            if (foff < win_off || foff + ssz > win_off + win_len) {
+                size_t got = 0;
+                long st = fetch_range(&curl, &m->alive, m->url, foff, foff + MP4_CHUNK_BYTES - 1, win, MP4_CHUNK_BYTES, &got, NULL);
+                if ((st != 206 && st != 200) || got < ssz) {
+                    st = fetch_range(&curl, &m->alive, m->url, foff, foff + MP4_CHUNK_BYTES - 1, win, MP4_CHUNK_BYTES, &got, NULL);
+                    if ((st != 206 && st != 200) || got < ssz) break;
+                }
+                win_off = foff;
+                win_len = got;
+            }
+            if (mp4_push_aac(m, win + (size_t)(foff - win_off), ssz)) break;
         }
     }
 out:
@@ -383,19 +519,26 @@ mp4_stream *mp4_open(const char *url, long start_ms, unsigned *rate, unsigned *c
     uint64_t total = 0;
     int ok = 0;
     if (head) {
-        long st = fetch_range(&curl, NULL, url, 0, MP4_HEAD_MAX - 1, head, MP4_HEAD_MAX, &got, &total);
+        /* Fast 64 KiB probe first: catches YouTube DASH fMP4 (ftyp+moov+sidx < 4 KiB) in one quick round-trip */
+        long st = fetch_range(&curl, NULL, url, 0, MP4_PROBE_FAST - 1, head, MP4_PROBE_FAST, &got, &total);
         if ((st == 206 || st == 200) && got >= 32 && mp4_parse_moov(head, got, &m->idx) == 0) {
             ok = 1;
-        } else if (st == 206 && total > MP4_HEAD_MAX) {
-            /* moov may sit at the tail of the MP4 file */
-            uint64_t tail_start = total > MP4_HEAD_MAX ? total - MP4_HEAD_MAX : 0;
-            st = fetch_range(&curl, NULL, url, tail_start, total - 1, head, MP4_HEAD_MAX, &got, NULL);
-            if (st == 206 && got >= 32 && mp4_parse_moov(head, got, &m->idx) == 0) ok = 1;
+        } else if (st == 206 && total > MP4_PROBE_FAST) {
+            st = fetch_range(&curl, NULL, url, 0, MP4_HEAD_MAX - 1, head, MP4_HEAD_MAX, &got, &total);
+            if ((st == 206 || st == 200) && got >= 32 && mp4_parse_moov(head, got, &m->idx) == 0) {
+                ok = 1;
+            } else if (st == 206 && total > MP4_HEAD_MAX) {
+                /* moov may sit at the tail of a progressive MP4 file */
+                uint64_t tail_start = total > MP4_HEAD_MAX ? total - MP4_HEAD_MAX : 0;
+                st = fetch_range(&curl, NULL, url, tail_start, total - 1, head, MP4_HEAD_MAX, &got, NULL);
+                if (st == 206 && got >= 32 && mp4_parse_moov(head, got, &m->idx) == 0) ok = 1;
+            }
         }
     }
     if (curl) curl_easy_cleanup(curl);
     free(head);
     if (!ok) { mp4_close(m); return NULL; }
+    m->total_size = total;
 
     m->dec = NeAACDecOpen();
     if (!m->dec) { mp4_close(m); return NULL; }
@@ -414,7 +557,8 @@ mp4_stream *mp4_open(const char *url, long start_ms, unsigned *rate, unsigned *c
     m->ch = channels > 2 ? 2 : channels;
     m->ring = malloc((size_t)MP4_RING_FRAMES * m->ch * sizeof(int16_t));
     if (!m->ring) { mp4_close(m); return NULL; }
-    m->first_sample = mp4_sample_at_ms(&m->idx, start_ms, at_ms);
+    if (m->idx.fragmented) m->first_seg = mp4_seg_at_ms(&m->idx, start_ms, at_ms);
+    else m->first_sample = mp4_sample_at_ms(&m->idx, start_ms, at_ms);
     m->alive = 1;
     m->ready = 1;
     if (pthread_create(&m->thr, NULL, mp4_thread, m)) { mp4_close(m); return NULL; }

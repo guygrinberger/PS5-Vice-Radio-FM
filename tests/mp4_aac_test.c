@@ -88,8 +88,51 @@ int main(void) {
 
     long at_ms = -1;
     assert(mp4_sample_at_ms(&idx, 50, &at_ms) == 2 && at_ms >= 45 && at_ms <= 48);
-
     mp4_index_free(&idx);
-    puts("ok: MP4/M4A moov box parser, sample offsets, and seek math verified");
+
+    /* Also test DASH fragmented MP4 (ftyp + moov(stsz=0, stco=0) + sidx, as YouTube itag 139/140/141 uses) */
+    uint8_t stsz0[12] = { 0 }, stco0[8] = { 0 }, stsc0[8] = { 0 };
+    size_t fs = 0;
+    fs += box(stbl_b + fs, "stsd", stsd_body, 8 + mp4a_len);
+    fs += box(stbl_b + fs, "stsc", stsc0, sizeof stsc0);
+    fs += box(stbl_b + fs, "stsz", stsz0, sizeof stsz0);
+    fs += box(stbl_b + fs, "stco", stco0, sizeof stco0);
+    minf_l = box(minf_b, "stbl", stbl_b, fs);
+    mdia_l = 0;
+    put32(mdhd + 16, 0); /* duration comes from sidx */
+    mdia_l += box(mdia_b + mdia_l, "mdhd", mdhd, sizeof mdhd);
+    mdia_l += box(mdia_b + mdia_l, "hdlr", hdlr, sizeof hdlr);
+    mdia_l += box(mdia_b + mdia_l, "minf", minf_b, minf_l);
+    trak_l = box(trak_b, "mdia", mdia_b, mdia_l);
+    moov_l = box(moov_b, "trak", trak_b, trak_l);
+
+    uint8_t sidx_body[48] = { 0 };
+    put32(sidx_body + 4, 1);         /* reference_ID */
+    put32(sidx_body + 8, 44100);     /* timescale */
+    put32(sidx_body + 12, 0);        /* earliest_presentation_time */
+    put32(sidx_body + 16, 0);        /* first_offset */
+    sidx_body[23] = 2;               /* reference_count = 2 */
+    put32(sidx_body + 24, 162000);   /* seg 0 size */
+    put32(sidx_body + 28, 441000);   /* seg 0 dur = 10s */
+    put32(sidx_body + 36, 158000);   /* seg 1 size */
+    put32(sidx_body + 40, 441000);   /* seg 1 dur = 10s */
+
+    uint8_t ffile[1200];
+    size_t fl = 0;
+    uint8_t ftyp_b[16] = { 'd','a','s','h', 0,0,0,0, 'i','s','o','6','m','p','4','1' };
+    fl += box(ffile + fl, "ftyp", ftyp_b, sizeof ftyp_b);
+    fl += box(ffile + fl, "moov", moov_b, moov_l);
+    fl += box(ffile + fl, "sidx", sidx_body, sizeof sidx_body);
+    size_t seg0_off = fl;
+
+    assert(mp4_parse_moov(ffile, fl, &idx) == 0);
+    assert(idx.fragmented == 1 && idx.asc_len == 2 && idx.seg_count == 2);
+    assert(idx.segs[0].offset == seg0_off && idx.segs[0].size == 162000);
+    assert(idx.segs[1].offset == seg0_off + 162000 && idx.segs[1].size == 158000);
+    assert(idx.duration_ms == 20000);
+    assert(mp4_seg_at_ms(&idx, 12000, &at_ms) == 1 && at_ms == 10000);
+    mp4_index_free(&idx);
+
+    puts("ok: MP4/M4A monolithic & DASH fMP4 (sidx) box parser, offsets, and seek math verified");
     return 0;
 }

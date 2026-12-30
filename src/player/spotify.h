@@ -8,6 +8,22 @@
 #pragma once
 #include <stddef.h>
 
+struct sp_track {
+    char id[32];
+    char artist[96];
+    char title[160];
+    char art[256];
+    long dur_ms;
+    int is_explicit;
+};
+
+/* Parses tracks from any Spotify Web API JSON response (2026 /playlists/.../items, legacy /tracks,
+ * /me/tracks, /me/top/tracks, /me/player/recently-played, /search, /albums/.../tracks, /tracks/{id}). */
+int sp_parse_tracks_json(const char *json, struct sp_track *rows, int max, int allow_explicit);
+
+/* Parses tracks from a public https://open.spotify.com/embed/{kind}/{id} HTML page (__NEXT_DATA__). */
+int sp_parse_embed_html(const char *html, struct sp_track *rows, int max, int allow_explicit);
+
 /* 1 when `url` is a spotify:track:... URI or an open.spotify.com URL. */
 int sp_is_uri(const char *url);
 

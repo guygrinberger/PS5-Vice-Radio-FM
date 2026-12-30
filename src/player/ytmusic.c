@@ -522,8 +522,8 @@ int ytm_resolve_stream(const char *uri, int quality, char *out_url, size_t url_c
     if (codec_out && codec_cap) codec_out[0] = 0;
 
     static const struct { const char *name, *ver, *extra; } clients[] = {
-        { "ANDROID_VR", "1.60.19", "\"androidSdkVersion\":32,\"osName\":\"Android\",\"osVersion\":\"12L\"" },
         { "IOS",        "20.10.4", "\"deviceMake\":\"Apple\",\"deviceModel\":\"iPhone16,2\",\"osName\":\"iPhone\",\"osVersion\":\"18.3.1\"" },
+        { "ANDROID_VR", "1.60.19", "\"androidSdkVersion\":32,\"osName\":\"Android\",\"osVersion\":\"12L\"" },
         { "ANDROID_MUSIC", "7.29.52", "\"androidSdkVersion\":34,\"osName\":\"Android\",\"osVersion\":\"14\"" },
         { "TVHTML5_SIMPLY_EMBEDDED_PLAYER", "2.0", "\"deviceMake\":\"Sony\",\"deviceModel\":\"PS5\"" }
     };

@@ -7,13 +7,19 @@
 
 struct mp4_stsc { uint32_t first_chunk, samples_per_chunk; };
 struct mp4_stts { uint32_t count, delta; };
+struct mp4_seg  { uint64_t offset; uint32_t size, dur_ticks; };
 
 struct mp4_index {
-    uint8_t asc[16];
+    uint8_t asc[64];
     size_t asc_len;
     uint32_t timescale;
     uint64_t duration_ticks;
     long duration_ms;
+    int fragmented;             /* 1 = DASH fMP4 (moov + sidx + moof/mdat, as YouTube itag 139/140/141 uses) */
+    uint32_t sidx_timescale;
+    uint32_t seg_count;
+    struct mp4_seg *segs;       /* segment table parsed from sidx (if present) */
+    uint64_t data_start;        /* byte offset of first moof (fallback when sidx absent) */
     uint32_t sample_count;
     uint32_t const_sample_size;
     uint32_t *sample_sizes;     /* NULL if const_sample_size > 0 */
@@ -25,15 +31,16 @@ struct mp4_index {
     struct mp4_stts *stts;
 };
 
-/* Parses a `moov` box (or full MP4 header containing a `moov` box) into `idx`. Returns 0 on success, -1 on error. */
+/* Parses a `moov` box (or full MP4/fMP4 header containing `moov` + optional `sidx`/`moof`) into `idx`. Returns 0 on success. */
 int mp4_parse_moov(const uint8_t *buf, size_t len, struct mp4_index *idx);
 void mp4_index_free(struct mp4_index *idx);
 
 /* Computes byte offset and byte size of sample `sample_idx` (0..sample_count-1). Returns 1 on success. */
 int mp4_sample_loc(const struct mp4_index *idx, uint32_t sample_idx, uint64_t *file_off, uint32_t *sample_size);
 
-/* Maps `start_ms` to the starting sample index and actual timestamp in `*at_ms`. */
+/* Maps `start_ms` to the starting sample index (monolithic) or segment index (fragmented) and actual timestamp in `*at_ms`. */
 uint32_t mp4_sample_at_ms(const struct mp4_index *idx, long start_ms, long *at_ms);
+uint32_t mp4_seg_at_ms(const struct mp4_index *idx, long start_ms, long *at_ms);
 
 #ifndef MP4_PURE
 typedef struct mp4_stream mp4_stream;

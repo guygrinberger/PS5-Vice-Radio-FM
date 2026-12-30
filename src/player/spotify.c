@@ -9,6 +9,7 @@
 #include <unistd.h>
 #include "spotify.h"
 #include "ytmusic.h"
+#include "jsmin.h"
 #ifndef SP_NO_NET
 #include "audio_stream.h"
 #endif
@@ -143,6 +144,139 @@ size_t sp_catalog_json(char *out, size_t cap) {
     return o;
 }
 
+static void tidy_col(char *s) {
+    char *o = s;
+    for (unsigned char *p = (unsigned char *)s; *p; p++) {
+        if (p[0] == 0xC2 && p[1] == 0xA0) { *o++ = ' '; p++; } /* UTF-8 NBSP -> space */
+        else if (*p == '\t' || *p == '\n' || *p == '\r' || *p == '=' || *p == '|') *o++ = ' ';
+        else *o++ = (char)*p;
+    }
+    *o = 0;
+}
+
+static int sp_parse_one_track(const char *obj, struct sp_track *out, int allow_explicit) {
+    obj = js_ws(obj);
+    if (!obj || *obj != '{') return 0;
+    if (js_true(js_get(obj, "is_local"))) return 0;
+
+    /* Unwrap 2026 /playlists/.../items ("item") or legacy /tracks & /me/tracks ("track"). */
+    const char *trk = obj;
+    const char *inner = js_ws(js_get(obj, "item"));
+    if (!inner || *inner != '{') inner = js_ws(js_get(obj, "track"));
+    if (inner && *inner == '{') trk = inner;
+    if (js_true(js_get(trk, "is_local"))) return 0;
+
+    struct sp_track t;
+    memset(&t, 0, sizeof t);
+    t.is_explicit = js_true(js_get(trk, "explicit")) || js_true(js_get(trk, "isExplicit"));
+    if (t.is_explicit && !allow_explicit) return 0;
+
+    char uri[96] = "";
+    js_get_str(trk, "uri", uri, sizeof uri);
+    if (!strncmp(uri, "spotify:local:", 14)) return 0;
+    if (!js_get_str(trk, "id", t.id, sizeof t.id) || !t.id[0]) {
+        const char *col = strrchr(uri, ':');
+        if (col && col[1] && strlen(col + 1) < sizeof t.id) snprintf(t.id, sizeof t.id, "%s", col + 1);
+    }
+    if (!t.id[0]) return 0;
+
+    if (!js_get_str(trk, "name", t.title, sizeof t.title) || !t.title[0])
+        js_get_str(trk, "title", t.title, sizeof t.title);
+    if (!t.title[0]) return 0;
+
+    const char *arts = js_get(trk, "artists");
+    if (arts && *js_ws(arts) == '[') {
+        size_t o = 0;
+        int na = 0;
+        for (const char *a = js_first(arts); a && na < 3; a = js_next(a)) {
+            char an[64] = "";
+            if (js_get_str(a, "name", an, sizeof an) && an[0]) {
+                o += (size_t)snprintf(t.artist + o, sizeof t.artist - o, "%s%s", na ? ", " : "", an);
+                na++;
+            }
+        }
+    }
+    if (!t.artist[0]) js_get_str(trk, "subtitle", t.artist, sizeof t.artist);
+    if (!t.artist[0]) {
+        const char *sh = js_get(trk, "show");
+        if (sh) js_get_str(sh, "name", t.artist, sizeof t.artist);
+    }
+
+    t.dur_ms = (long)js_num(js_get(trk, "duration_ms"), 0);
+    if (!t.dur_ms) t.dur_ms = (long)js_num(js_get(trk, "duration"), 0);
+
+    const char *alb = js_get(trk, "album");
+    const char *imgs = alb ? js_get(alb, "images") : js_get(trk, "images");
+    const char *img0 = imgs ? js_first(imgs) : NULL;
+    if (img0) js_get_str(img0, "url", t.art, sizeof t.art);
+
+    tidy_col(t.artist);
+    tidy_col(t.title);
+    if (!t.title[0]) return 0;
+    *out = t;
+    return 1;
+}
+
+static int sp_parse_track_array(const char *arr, struct sp_track *rows, int n, int max, int allow_explicit) {
+    for (const char *el = js_first(arr); el && n < max; el = js_next(el)) {
+        struct sp_track t;
+        if (!sp_parse_one_track(el, &t, allow_explicit)) continue;
+        int dup = 0;
+        for (int i = 0; i < n; i++) if (!strcmp(rows[i].id, t.id)) { dup = 1; break; }
+        if (!dup) rows[n++] = t;
+    }
+    return n;
+}
+
+int sp_parse_tracks_json(const char *json, struct sp_track *rows, int max, int allow_explicit) {
+    if (!json || !rows || max <= 0) return 0;
+    const char *root = js_ws(json);
+    if (!root || *root != '{') return 0;
+
+    const char *arr = NULL;
+    const char *items = js_ws(js_get(root, "items"));
+    if (items && *items == '[') arr = items;
+    else if (items && *items == '{') arr = js_ws(js_get(items, "items"));
+    if (!arr || *arr != '[') {
+        const char *trks = js_ws(js_get(root, "tracks"));
+        if (trks && *trks == '[') arr = trks;
+        else if (trks && *trks == '{') arr = js_ws(js_get(trks, "items"));
+    }
+    if (!arr || *arr != '[') arr = js_ws(js_get(root, "trackList"));
+    if (arr && *arr == '[') return sp_parse_track_array(arr, rows, 0, max, allow_explicit);
+
+    struct sp_track single;
+    if (sp_parse_one_track(root, &single, allow_explicit)) { rows[0] = single; return 1; }
+    return 0;
+}
+
+int sp_parse_embed_html(const char *html, struct sp_track *rows, int max, int allow_explicit) {
+    if (!html || !rows || max <= 0) return 0;
+    const char *p = strstr(html, "__NEXT_DATA__");
+    const char *j = p ? strchr(p, '>') : NULL;
+    if (j) j = js_ws(j + 1);
+    if (!j || *j != '{') j = js_ws(html);
+
+    const char *ent = js_get(js_get(js_get(js_get(js_get(j, "props"), "pageProps"), "state"), "data"), "entity");
+    char fallback_art[256] = "";
+    if (ent) {
+        const char *src0 = js_first(js_get(js_get(ent, "coverArt"), "sources"));
+        if (src0) js_get_str(src0, "url", fallback_art, sizeof fallback_art);
+        int n = sp_parse_tracks_json(ent, rows, max, allow_explicit);
+        if (n > 0) {
+            if (fallback_art[0])
+                for (int i = 0; i < n; i++) if (!rows[i].art[0]) snprintf(rows[i].art, sizeof rows[i].art, "%s", fallback_art);
+            return n;
+        }
+    }
+    const char *tl = strstr(html, "\"trackList\"");
+    if (tl) {
+        const char *arr = strchr(tl + 11, '[');
+        if (arr) return sp_parse_track_array(arr, rows, 0, max, allow_explicit);
+    }
+    return 0;
+}
+
 #ifndef SP_NO_NET
 
 static void unescape_json(char *s) {
@@ -201,22 +335,6 @@ static long find_jlong_in(const char *from, const char *end, const char *key, lo
     return def;
 }
 
-static int find_jbool_in(const char *from, const char *end, const char *key) {
-    char pat[64];
-    int pl = snprintf(pat, sizeof pat, "\"%s\"", key);
-    for (const char *p = from; p + pl + 5 < end; p++) {
-        if (memcmp(p, pat, (size_t)pl)) continue;
-        const char *q = p + pl;
-        while (q < end && (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n')) q++;
-        if (q >= end || *q != ':') continue;
-        q++;
-        while (q < end && (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n')) q++;
-        if (q + 4 <= end && !memcmp(q, "true", 4)) return 1;
-        return 0;
-    }
-    return 0;
-}
-
 static void url_enc(const char *in, char *out, size_t cap) {
     size_t o = 0;
     for (; *in && o + 4 < cap; in++) {
@@ -225,11 +343,6 @@ static void url_enc(const char *in, char *out, size_t cap) {
         else o += (size_t)snprintf(out + o, 4, "%%%02X", c);
     }
     out[o] = 0;
-}
-
-static void tidy_col(char *s) {
-    for (; *s; s++)
-        if (*s == '\t' || *s == '\n' || *s == '\r' || *s == '=' || *s == '|') *s = ' ';
 }
 
 static void safe_fn(char *s) {
@@ -320,74 +433,6 @@ static long sp_api_get(const char *dir, const char *path, char *out, size_t cap,
     snprintf(auth, sizeof auth, "Authorization: Bearer %s", bearer);
     const char *hdrs[] = { auth, "Accept: application/json", NULL };
     return http_request(url, hdrs, NULL, out, cap, len);
-}
-
-struct sp_track {
-    char id[32];
-    char artist[96];
-    char title[160];
-    char art[256];
-    long dur_ms;
-    int is_explicit;
-};
-
-/* Extracts Spotify track objects from Spotify API JSON (/tracks, /playlists/.../tracks, /search, /top/tracks). */
-static int sp_parse_tracks_api(const char *json, size_t len, struct sp_track *rows, int max, int allow_explicit) {
-    int n = 0;
-    const char *p = json;
-    (void)len;
-    while (n < max && (p = strstr(p, "\"spotify:track:"))) {
-        const char *id = p + 15;
-        size_t idl = strcspn(id, "\"");
-        if (idl < 16 || idl >= 32) { p += 15; continue; }
-        struct sp_track t;
-        memset(&t, 0, sizeof t);
-        memcpy(t.id, id, idl); t.id[idl] = 0;
-
-        int dup = 0;
-        for (int i = 0; i < n; i++) if (!strcmp(rows[i].id, t.id)) { dup = 1; break; }
-        if (dup) { p += 15 + idl; continue; }
-
-        /* Spotify track objects place album/artists/duration_ms/explicit/name right before "uri": "spotify:track:..." */
-        const char *w0 = (p - json > 3200) ? p - 3200 : json;
-        /* Narrow to the enclosing track object after the previous track uri */
-        const char *prev = w0;
-        for (const char *q = w0; q < p && (q = strstr(q, "\"spotify:track:")); q += 15) prev = q + 15;
-        w0 = prev;
-
-        t.is_explicit = find_jbool_in(w0, p, "explicit");
-        if (t.is_explicit && !allow_explicit) { p += 15 + idl; continue; }
-
-        t.dur_ms = find_jlong_in(w0, p, "duration_ms", 0);
-
-        /* Album art: first i.scdn.co/image URL in window */
-        const char *im = strstr(w0, "https://i.scdn.co/image/");
-        if (im && im < p) {
-            size_t il = strcspn(im, "\"");
-            if (il < sizeof t.art) { memcpy(t.art, im, il); t.art[il] = 0; }
-        }
-
-        /* Artist: inside "artists":[{..."name":"..."}] */
-        const char *ar = strstr(w0, "\"artists\"");
-        if (ar && ar < p) {
-            const char *last_ar = ar;
-            while ((ar = strstr(ar + 9, "\"artists\"")) && ar < p) last_ar = ar;
-            find_jstr_in(last_ar, p, "name", t.artist, sizeof t.artist);
-        }
-
-        /* Track title: the LAST "name":"..." right before "uri":"spotify:track:" */
-        const char *nm = w0;
-        char last_name[160] = "";
-        while ((nm = find_jstr_in(nm, p, "name", last_name, sizeof last_name))) {
-            snprintf(t.title, sizeof t.title, "%s", last_name);
-        }
-
-        tidy_col(t.artist);
-        tidy_col(t.title);
-        if (t.title[0]) rows[n++] = t;
-        p += 21 + idl;
-    }
-    return n;
 }
 
 static int sp_write_list(const char *dir, const char *source_name, const struct sp_track *rows, int n) {
@@ -658,27 +703,26 @@ int sp_web_op(const char *dir, const char *op, char *body, char *out, size_t cap
             "{\"id\":\"top_medium\",\"kind\":\"top\",\"name\":\"Top Tracks (6 Months)\",\"sub\":\"Medium Term\"},"
             "{\"id\":\"top_long\",\"kind\":\"top\",\"name\":\"Top Tracks (All Time)\",\"sub\":\"Long Term\"},"
             "{\"id\":\"recent\",\"kind\":\"recent\",\"name\":\"Recently Played\",\"sub\":\"Listening History\"}");
-        char *json = malloc(256 * 1024);
+        char *json = malloc(512 * 1024);
         size_t len = 0;
-        if (json && sp_api_get(dir, "/me/playlists?limit=50", json, 256 * 1024, &len) == 200) {
-            const char *p = json;
-            (void)len;
-            while ((p = strstr(p, "\"spotify:playlist:"))) {
-                const char *id = p + 18;
-                size_t idl = strcspn(id, "\"");
-                if (idl >= 16 && idl < 32 && o + 300 < cap) {
-                    char pid[32], nm[128] = "";
-                    memcpy(pid, id, idl); pid[idl] = 0;
-                    const char *w0 = (p - json > 1600) ? p - 1600 : json;
-                    find_jstr_in(w0, p, "name", nm, sizeof nm);
-                    if (!nm[0]) snprintf(nm, sizeof nm, "Playlist %s", pid);
-                    o += (size_t)snprintf(out + o, cap - o, ",{\"id\":");
-                    o = jesc(out, o, cap, pid);
-                    o += (size_t)snprintf(out + o, cap - o, ",\"kind\":\"playlist\",\"name\":");
-                    o = jesc(out, o, cap, nm);
-                    o += (size_t)snprintf(out + o, cap - o, ",\"sub\":\"Saved Playlist\"}");
-                }
-                p += 18;
+        if (json && sp_api_get(dir, "/me/playlists?limit=50", json, 512 * 1024, &len) == 200) {
+            const char *items = js_get(json, "items");
+            for (const char *el = js_first(items); el && o + 320 < cap; el = js_next(el)) {
+                char pid[48] = "", nm[128] = "", sub[96] = "Saved Playlist";
+                if (!js_get_str(el, "id", pid, sizeof pid) || !pid[0]) continue;
+                js_get_str(el, "name", nm, sizeof nm);
+                if (!nm[0]) snprintf(nm, sizeof nm, "Playlist %s", pid);
+                const char *cnt_obj = js_get(el, "items");
+                if (!cnt_obj) cnt_obj = js_get(el, "tracks");
+                long long total = cnt_obj ? js_num(js_get(cnt_obj, "total"), -1) : -1;
+                if (total >= 0) snprintf(sub, sizeof sub, "Saved Playlist · %lld tracks", total);
+                o += (size_t)snprintf(out + o, cap - o, ",{\"id\":");
+                o = jesc(out, o, cap, pid);
+                o += (size_t)snprintf(out + o, cap - o, ",\"kind\":\"playlist\",\"name\":");
+                o = jesc(out, o, cap, nm);
+                o += (size_t)snprintf(out + o, cap - o, ",\"sub\":");
+                o = jesc(out, o, cap, sub);
+                o += (size_t)snprintf(out + o, cap - o, "}");
             }
         }
         free(json);
@@ -689,31 +733,73 @@ int sp_web_op(const char *dir, const char *op, char *body, char *out, size_t cap
     if (!strcmp(op, "load_playlist") || !strcmp(op, "load_liked") || !strcmp(op, "load_top") || !strcmp(op, "load_recent")) {
         struct sp_auth a;
         sp_auth_load(dir, &a);
-        char ep[256];
         const char *label = f[1][0] ? f[1] : "Spotify";
-        if (!strcmp(op, "load_liked")) { snprintf(ep, sizeof ep, "/me/tracks?limit=50"); label = "Spotify Liked Songs"; }
-        else if (!strcmp(op, "load_recent")) { snprintf(ep, sizeof ep, "/me/player/recently-played?limit=50"); label = "Spotify Recently Played"; }
-        else if (!strcmp(op, "load_top")) {
-            const char *tr = !strcmp(f[0], "top_short") ? "short_term" : !strcmp(f[0], "top_long") ? "long_term" : "medium_term";
-            snprintf(ep, sizeof ep, "/me/top/tracks?time_range=%s&limit=50", tr);
-            label = "Spotify Top Tracks";
-        } else {
-            snprintf(ep, sizeof ep, "/playlists/%s/tracks?limit=100", f[0]);
-        }
-        char *json = malloc(512 * 1024);
-        if (!json) return -snprintf(out, cap, "{\"error\":\"out of memory\"}");
-        size_t len = 0;
-        long st = sp_api_get(dir, ep, json, 512 * 1024, &len);
-        if (st != 200) {
-            free(json);
-            return -snprintf(out, cap, "{\"error\":\"Connect your Spotify account first (HTTP %ld)\"}", st);
-        }
+        enum { SP_BUF = 1024 * 1024 };
+        char *json = malloc(SP_BUF);
         struct sp_track *rows = calloc(100, sizeof *rows);
-        int n = rows ? sp_parse_tracks_api(json, len, rows, 100, a.explicit_ok) : 0;
+        if (!json || !rows) { free(json); free(rows); return -snprintf(out, cap, "{\"error\":\"out of memory\"}"); }
+
+        int n = 0;
+        long st1 = 0, st2 = 0, st3 = 0;
+        size_t len = 0;
+        if (!strcmp(op, "load_playlist")) {
+            char ep[256];
+            /* 1. Spotify 2026 Web API: /playlists/{id}/items (limit=50 keeps JSON well under 1 MB) */
+            snprintf(ep, sizeof ep, "/playlists/%s/items?limit=50", f[0]);
+            st1 = sp_api_get(dir, ep, json, SP_BUF, &len);
+            if (st1 == 200) n = sp_parse_tracks_json(json, rows, 100, a.explicit_ok);
+            /* Paginate a second page (tracks 51..100) if available */
+            if (st1 == 200 && n > 0 && n < 100 && js_get(json, "next") && *js_ws(js_get(json, "next")) == '"') {
+                snprintf(ep, sizeof ep, "/playlists/%s/items?limit=50&offset=50", f[0]);
+                if (sp_api_get(dir, ep, json, SP_BUF, &len) == 200) {
+                    struct sp_track *more = calloc(50, sizeof *more);
+                    int m = more ? sp_parse_tracks_json(json, more, 50, a.explicit_ok) : 0;
+                    for (int i = 0; i < m && n < 100; i++) rows[n++] = more[i];
+                    free(more);
+                }
+            }
+            /* 2. Legacy Web API fallback: /playlists/{id}/tracks */
+            if (!n) {
+                snprintf(ep, sizeof ep, "/playlists/%s/tracks?limit=50", f[0]);
+                st2 = sp_api_get(dir, ep, json, SP_BUF, &len);
+                if (st2 == 200) n = sp_parse_tracks_json(json, rows, 100, a.explicit_ok);
+            }
+            /* 3. Full playlist object fallback: /playlists/{id} */
+            if (!n) {
+                snprintf(ep, sizeof ep, "/playlists/%s", f[0]);
+                long stp = sp_api_get(dir, ep, json, SP_BUF, &len);
+                if (stp == 200) n = sp_parse_tracks_json(json, rows, 100, a.explicit_ok);
+            }
+            /* 4. Public Spotify embed fallback (works for Spotify-owned & followed playlists restricted in 2026 Personal tier!) */
+            if (!n) {
+                char embed[160];
+                snprintf(embed, sizeof embed, "https://open.spotify.com/embed/playlist/%s", f[0]);
+                void *keep = NULL;
+                st3 = http_fetch(&keep, embed, json, SP_BUF, &len);
+                http_keep_close(&keep);
+                if (st3 == 200) n = sp_parse_embed_html(json, rows, 100, a.explicit_ok);
+            }
+        } else {
+            char ep[256];
+            if (!strcmp(op, "load_liked")) { snprintf(ep, sizeof ep, "/me/tracks?limit=50"); label = "Spotify Liked Songs"; }
+            else if (!strcmp(op, "load_recent")) { snprintf(ep, sizeof ep, "/me/player/recently-played?limit=50"); label = "Spotify Recently Played"; }
+            else {
+                const char *tr = !strcmp(f[0], "top_short") ? "short_term" : !strcmp(f[0], "top_long") ? "long_term" : "medium_term";
+                snprintf(ep, sizeof ep, "/me/top/tracks?time_range=%s&limit=50", tr);
+                label = "Spotify Top Tracks";
+            }
+            st1 = sp_api_get(dir, ep, json, SP_BUF, &len);
+            if (st1 != 200) {
+                free(json); free(rows);
+                return -snprintf(out, cap, "{\"error\":\"Connect your Spotify account first (HTTP %ld)\"}", st1);
+            }
+            n = sp_parse_tracks_json(json, rows, 100, a.explicit_ok);
+        }
+
         free(json);
         int w = n ? sp_write_list(dir, label, rows, n) : 0;
         free(rows);
-        if (!w) return -snprintf(out, cap, "{\"error\":\"Playlist had no playable tracks\"}");
+        if (!w) return -snprintf(out, cap, "{\"error\":\"Playlist had no playable tracks (items=%ld, tracks=%ld, embed=%ld)\"}", st1, st2, st3);
         return snprintf(out, cap, "{\"ok\":true,\"tracks\":%d,\"source\":\"%s\"}", w, label);
     }
 
@@ -748,11 +834,11 @@ int sp_web_op(const char *dir, const char *op, char *body, char *out, size_t cap
         char enc[640], ep[768];
         url_enc(query, enc, sizeof enc);
         snprintf(ep, sizeof ep, "/search?q=%s&type=track&limit=40", enc);
-        char *json = malloc(512 * 1024);
+        char *json = malloc(1024 * 1024);
         size_t len = 0;
-        if (json && sp_api_get(dir, ep, json, 512 * 1024, &len) == 200) {
+        if (json && sp_api_get(dir, ep, json, 1024 * 1024, &len) == 200) {
             struct sp_track *rows = calloc(40, sizeof *rows);
-            int n = rows ? sp_parse_tracks_api(json, len, rows, 40, a.explicit_ok) : 0;
+            int n = rows ? sp_parse_tracks_json(json, rows, 40, a.explicit_ok) : 0;
             free(json);
             if (!strcmp(op, "search")) {
                 size_t o = 0;
@@ -793,38 +879,38 @@ int sp_web_op(const char *dir, const char *op, char *body, char *out, size_t cap
         struct sp_auth a;
         sp_auth_load(dir, &a);
         char ep[128];
-        if (!strcmp(kind, "playlist")) snprintf(ep, sizeof ep, "/playlists/%s/tracks?limit=100", id);
+        if (!strcmp(kind, "playlist")) snprintf(ep, sizeof ep, "/playlists/%s/items?limit=50", id);
         else if (!strcmp(kind, "album")) snprintf(ep, sizeof ep, "/albums/%s/tracks?limit=50", id);
         else if (!strcmp(kind, "artist")) snprintf(ep, sizeof ep, "/artists/%s/top-tracks?market=US", id);
         else snprintf(ep, sizeof ep, "/tracks/%s", id);
 
-        char *json = malloc(512 * 1024);
+        enum { SP_BUF = 1024 * 1024 };
+        char *json = malloc(SP_BUF);
+        struct sp_track *rows = calloc(100, sizeof *rows);
         size_t len = 0;
-        if (json && sp_api_get(dir, ep, json, 512 * 1024, &len) == 200) {
-            struct sp_track *rows = calloc(100, sizeof *rows);
-            int n = rows ? sp_parse_tracks_api(json, len, rows, 100, a.explicit_ok) : 0;
-            free(json);
-            int w = n ? sp_write_list(dir, f[1][0] ? f[1] : "Spotify Link", rows, n) : 0;
-            free(rows);
-            if (w > 0) return snprintf(out, cap, "{\"ok\":true,\"tracks\":%d,\"source\":\"Spotify %s\"}", w, kind);
-        } else {
-            /* Public embed page fallback (works without Spotify OAuth!) */
-            char embed[160];
-            snprintf(embed, sizeof embed, "https://open.spotify.com/embed/%s/%s", kind, id);
-            void *keep = NULL;
-            if (json && http_fetch(&keep, embed, json, 512 * 1024, &len) == 200) {
-                struct sp_track *rows = calloc(100, sizeof *rows);
-                int n = rows ? sp_parse_tracks_api(json, len, rows, 100, a.explicit_ok) : 0;
+        int n = 0;
+        if (json && rows) {
+            if (sp_api_get(dir, ep, json, SP_BUF, &len) == 200)
+                n = sp_parse_tracks_json(json, rows, 100, a.explicit_ok);
+            if (!n && !strcmp(kind, "playlist")) {
+                snprintf(ep, sizeof ep, "/playlists/%s/tracks?limit=50", id);
+                if (sp_api_get(dir, ep, json, SP_BUF, &len) == 200)
+                    n = sp_parse_tracks_json(json, rows, 100, a.explicit_ok);
+            }
+            if (!n) {
+                /* Public embed page fallback (works without Spotify OAuth & for third-party playlists!) */
+                char embed[160];
+                snprintf(embed, sizeof embed, "https://open.spotify.com/embed/%s/%s", kind, id);
+                void *keep = NULL;
+                if (http_fetch(&keep, embed, json, SP_BUF, &len) == 200)
+                    n = sp_parse_embed_html(json, rows, 100, a.explicit_ok);
                 http_keep_close(&keep);
-                free(json);
-                int w = n ? sp_write_list(dir, f[1][0] ? f[1] : "Spotify Public", rows, n) : 0;
-                free(rows);
-                if (w > 0) return snprintf(out, cap, "{\"ok\":true,\"tracks\":%d,\"source\":\"Spotify Public\"}", w);
-            } else {
-                http_keep_close(&keep);
-                free(json);
             }
         }
+        free(json);
+        int w = n ? sp_write_list(dir, f[1][0] ? f[1] : "Spotify Link", rows, n) : 0;
+        free(rows);
+        if (w > 0) return snprintf(out, cap, "{\"ok\":true,\"tracks\":%d,\"source\":\"Spotify %s\"}", w, kind);
         return -snprintf(out, cap, "{\"error\":\"Could not read Spotify link (connect Spotify for private playlists)\"}");
     }
 
