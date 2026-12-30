@@ -44,6 +44,17 @@ int main(void) {
     assert(got == 1 && !strcmp(rows[0].id, "MV_3Dpw-BRY") && !strcmp(rows[0].title, "Nightcall") &&
            !strcmp(rows[0].artist, "Kavinsky") && rows[0].dur_s == 258);
 
+    /* Pretty-printed JSON with whitespace after colons (as returned by Google OAuth & TV APIs) */
+    const char *pretty_it =
+        "{\n  \"videoId\": \"dQw4w9WgXcQ\",\n"
+        "  \"title\": { \"simpleText\": \"Never Gonna Give You Up\" },\n"
+        "  \"ownerText\": { \"runs\": [ { \"text\": \"Rick Astley - Topic\" } ] },\n"
+        "  \"lengthSeconds\": \"213\"\n}";
+    int got2 = ytm_parse_tracks_json(pretty_it, rows, 4);
+    assert(got2 == 1 && !strcmp(rows[0].id, "dQw4w9WgXcQ") &&
+           !strcmp(rows[0].title, "Never Gonna Give You Up") &&
+           !strcmp(rows[0].artist, "Rick Astley") && rows[0].dur_s == 213);
+
     puts("ok: YouTube Music URI/playlist extraction, artist cleanup, catalog, and InnerTube parser verified");
     return 0;
 }

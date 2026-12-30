@@ -165,10 +165,16 @@ static void unescape_json(char *s) {
 
 static const char *find_jstr_in(const char *from, const char *end, const char *key, char *out, size_t cap) {
     char pat[64];
-    int pl = snprintf(pat, sizeof pat, "\"%s\":\"", key);
-    for (const char *p = from; p + pl < end; p++) {
+    int pl = snprintf(pat, sizeof pat, "\"%s\"", key);
+    for (const char *p = from; p + pl + 2 < end; p++) {
         if (memcmp(p, pat, (size_t)pl)) continue;
-        const char *v = p + pl, *e = v;
+        const char *q = p + pl;
+        while (q < end && (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n')) q++;
+        if (q >= end || *q != ':') continue;
+        q++;
+        while (q < end && (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n')) q++;
+        if (q >= end || *q != '"') continue;
+        const char *v = q + 1, *e = v;
         while (e < end && *e && *e != '"') e += (*e == '\\' && e + 1 < end) ? 2 : 1;
         size_t n = (size_t)(e - v);
         if (n >= cap) n = cap - 1;
@@ -178,6 +184,37 @@ static const char *find_jstr_in(const char *from, const char *end, const char *k
         return e < end ? e + 1 : e;
     }
     return NULL;
+}
+
+static long find_jlong_in(const char *from, const char *end, const char *key, long def) {
+    char pat[64];
+    int pl = snprintf(pat, sizeof pat, "\"%s\"", key);
+    for (const char *p = from; p + pl + 2 < end; p++) {
+        if (memcmp(p, pat, (size_t)pl)) continue;
+        const char *q = p + pl;
+        while (q < end && (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n')) q++;
+        if (q >= end || *q != ':') continue;
+        q++;
+        while (q < end && (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n' || *q == '"')) q++;
+        if (q < end && (isdigit((unsigned char)*q) || *q == '-')) return strtol(q, NULL, 10);
+    }
+    return def;
+}
+
+static int find_jbool_in(const char *from, const char *end, const char *key) {
+    char pat[64];
+    int pl = snprintf(pat, sizeof pat, "\"%s\"", key);
+    for (const char *p = from; p + pl + 5 < end; p++) {
+        if (memcmp(p, pat, (size_t)pl)) continue;
+        const char *q = p + pl;
+        while (q < end && (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n')) q++;
+        if (q >= end || *q != ':') continue;
+        q++;
+        while (q < end && (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n')) q++;
+        if (q + 4 <= end && !memcmp(q, "true", 4)) return 1;
+        return 0;
+    }
+    return 0;
 }
 
 static void url_enc(const char *in, char *out, size_t cap) {
@@ -202,8 +239,8 @@ static void safe_fn(char *s) {
 
 struct sp_auth {
     char client_id[96];
-    char access[512];
-    char refresh[512];
+    char access[1024];
+    char refresh[1024];
     char bridge_url[256];
     char user_name[96];
     long long expires_at;
@@ -215,7 +252,7 @@ struct sp_auth {
 static void sp_auth_load(const char *dir, struct sp_auth *a) {
     memset(a, 0, sizeof *a);
     a->quality = 2; a->explicit_ok = 1; a->auto_radio = 1;
-    char path[256], line[600];
+    char path[256], line[1200];
     snprintf(path, sizeof path, "%s/spotify_auth.txt", dir);
     FILE *f = fopen(path, "r");
     if (!f) return;
@@ -257,17 +294,17 @@ static int sp_bearer(const char *dir, char *out, size_t cap) {
         return 1;
     }
     if (!a.refresh[0] || !a.client_id[0]) return 0;
-    char body[1024], resp[4096];
+    char body[1536], resp[4096];
     snprintf(body, sizeof body, "grant_type=refresh_token&refresh_token=%s&client_id=%s", a.refresh, a.client_id);
     const char *hdrs[] = { "Content-Type: application/x-www-form-urlencoded", NULL };
     size_t len = 0;
     if (http_request("https://accounts.spotify.com/api/token", hdrs, body, resp, sizeof resp, &len) == 200) {
         if (find_jstr_in(resp, resp + len, "access_token", a.access, sizeof a.access)) {
-            char nr[512] = "";
+            char nr[1024] = "";
             if (find_jstr_in(resp, resp + len, "refresh_token", nr, sizeof nr) && nr[0])
                 snprintf(a.refresh, sizeof a.refresh, "%s", nr);
-            const char *ex = strstr(resp, "\"expires_in\":");
-            a.expires_at = now + (ex ? atol(ex + 13) : 3500);
+            long exp = find_jlong_in(resp, resp + len, "expires_in", 3500);
+            a.expires_at = now + (exp > 120 ? exp : 3500);
             sp_auth_save(dir, &a);
             snprintf(out, cap, "%s", a.access);
             return 1;
@@ -277,7 +314,7 @@ static int sp_bearer(const char *dir, char *out, size_t cap) {
 }
 
 static long sp_api_get(const char *dir, const char *path, char *out, size_t cap, size_t *len) {
-    char bearer[512] = "", url[1024], auth[600];
+    char bearer[1024] = "", url[1024], auth[1100];
     if (!sp_bearer(dir, bearer, sizeof bearer)) return 401;
     snprintf(url, sizeof url, "%s%s", !strncmp(path, "http", 4) ? "" : SP_API, path);
     snprintf(auth, sizeof auth, "Authorization: Bearer %s", bearer);
@@ -299,31 +336,29 @@ static int sp_parse_tracks_api(const char *json, size_t len, struct sp_track *ro
     int n = 0;
     const char *p = json;
     (void)len;
-    while (n < max && (p = strstr(p, "\"uri\":\"spotify:track:"))) {
-        const char *id = p + 21;
+    while (n < max && (p = strstr(p, "\"spotify:track:"))) {
+        const char *id = p + 15;
         size_t idl = strcspn(id, "\"");
-        if (idl < 16 || idl >= 32) { p += 21; continue; }
+        if (idl < 16 || idl >= 32) { p += 15; continue; }
         struct sp_track t;
         memset(&t, 0, sizeof t);
         memcpy(t.id, id, idl); t.id[idl] = 0;
 
         int dup = 0;
         for (int i = 0; i < n; i++) if (!strcmp(rows[i].id, t.id)) { dup = 1; break; }
-        if (dup) { p += 21 + idl; continue; }
+        if (dup) { p += 15 + idl; continue; }
 
-        /* Spotify track objects place album/artists/duration_ms/explicit/name right before "uri":"spotify:track:..." */
-        const char *w0 = (p - json > 2800) ? p - 2800 : json;
+        /* Spotify track objects place album/artists/duration_ms/explicit/name right before "uri": "spotify:track:..." */
+        const char *w0 = (p - json > 3200) ? p - 3200 : json;
         /* Narrow to the enclosing track object after the previous track uri */
         const char *prev = w0;
-        for (const char *q = w0; q < p && (q = strstr(q, "\"uri\":\"spotify:track:")); q += 20) prev = q + 20;
+        for (const char *q = w0; q < p && (q = strstr(q, "\"spotify:track:")); q += 15) prev = q + 15;
         w0 = prev;
 
-        const char *ex = strstr(w0, "\"explicit\":true");
-        if (ex && ex < p) t.is_explicit = 1;
-        if (t.is_explicit && !allow_explicit) { p += 21 + idl; continue; }
+        t.is_explicit = find_jbool_in(w0, p, "explicit");
+        if (t.is_explicit && !allow_explicit) { p += 15 + idl; continue; }
 
-        const char *dm = strstr(w0, "\"duration_ms\":");
-        if (dm && dm < p) t.dur_ms = atol(dm + 14);
+        t.dur_ms = find_jlong_in(w0, p, "duration_ms", 0);
 
         /* Album art: first i.scdn.co/image URL in window */
         const char *im = strstr(w0, "https://i.scdn.co/image/");
@@ -584,8 +619,8 @@ int sp_web_op(const char *dir, const char *op, char *body, char *out, size_t cap
         if (st != 200 || !find_jstr_in(resp, resp + len, "access_token", a.access, sizeof a.access))
             return -snprintf(out, cap, "{\"error\":\"Spotify token exchange failed (HTTP %ld)\"}", st);
         find_jstr_in(resp, resp + len, "refresh_token", a.refresh, sizeof a.refresh);
-        const char *ex = strstr(resp, "\"expires_in\":");
-        a.expires_at = (long long)time(NULL) + (ex ? atol(ex + 13) : 3500);
+        long exp = find_jlong_in(resp, resp + len, "expires_in", 3500);
+        a.expires_at = (long long)time(NULL) + (exp > 120 ? exp : 3500);
         sp_auth_save(dir, &a);
         /* Fetch display name */
         char me[4096];
@@ -620,13 +655,13 @@ int sp_web_op(const char *dir, const char *op, char *body, char *out, size_t cap
         if (json && sp_api_get(dir, "/me/playlists?limit=50", json, 256 * 1024, &len) == 200) {
             const char *p = json;
             (void)len;
-            while ((p = strstr(p, "\"uri\":\"spotify:playlist:"))) {
-                const char *id = p + 24;
+            while ((p = strstr(p, "\"spotify:playlist:"))) {
+                const char *id = p + 18;
                 size_t idl = strcspn(id, "\"");
                 if (idl >= 16 && idl < 32 && o + 300 < cap) {
                     char pid[32], nm[128] = "";
                     memcpy(pid, id, idl); pid[idl] = 0;
-                    const char *w0 = (p - json > 1200) ? p - 1200 : json;
+                    const char *w0 = (p - json > 1600) ? p - 1600 : json;
                     find_jstr_in(w0, p, "name", nm, sizeof nm);
                     if (!nm[0]) snprintf(nm, sizeof nm, "Playlist %s", pid);
                     o += (size_t)snprintf(out + o, cap - o, ",{\"id\":");
@@ -635,7 +670,7 @@ int sp_web_op(const char *dir, const char *op, char *body, char *out, size_t cap
                     o = jesc(out, o, cap, nm);
                     o += (size_t)snprintf(out + o, cap - o, ",\"sub\":\"Saved Playlist\"}");
                 }
-                p += 24;
+                p += 18;
             }
         }
         free(json);

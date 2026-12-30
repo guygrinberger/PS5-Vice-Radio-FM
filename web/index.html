@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="darkreader-lock">
-<meta name="vice-radio-version" content="1.1.0">
+<meta name="vice-radio-version" content="1.1.1">
 <title>Vice Radio FM — GTA VI PS5 Custom Radio</title>
 <style>
   :root {
@@ -981,7 +981,9 @@
   $("ytSignInBtn").onclick = async () => {
     try {
       const r = await apiPost("/api/ytm/auth_start");
-      $("ytUserCode").textContent = r.user_code || "DEMO-CODE";
+      const code = r.user_code || (DEMO ? "DEMO-CODE" : "");
+      if (!code) { showToast(r.error || "Could not get Google sign-in code"); return; }
+      $("ytUserCode").textContent = code;
       $("ytVerifyLink").href = r.verification_url || "https://www.google.com/device";
       $("ytCodePanel").hidden = false;
       clearInterval(YT_POLL);
@@ -993,6 +995,10 @@
             $("ytCodePanel").hidden = true;
             showToast("Signed in to YouTube Music!");
             loadYtmStatus(); loadYtmPlaylists();
+          } else if (p.pending === false && p.error) {
+            clearInterval(YT_POLL);
+            $("ytCodePanel").hidden = true;
+            showToast("YouTube sign-in failed: " + p.error);
           }
         } catch {}
       }, 5000);

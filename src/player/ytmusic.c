@@ -186,10 +186,16 @@ static void unescape_json(char *s) {
 
 static const char *find_jstr_in(const char *from, const char *end, const char *key, char *out, size_t cap) {
     char pat[64];
-    int pl = snprintf(pat, sizeof pat, "\"%s\":\"", key);
-    for (const char *p = from; p + pl < end; p++) {
+    int pl = snprintf(pat, sizeof pat, "\"%s\"", key);
+    for (const char *p = from; p + pl + 2 < end; p++) {
         if (memcmp(p, pat, (size_t)pl)) continue;
-        const char *v = p + pl, *e = v;
+        const char *q = p + pl;
+        while (q < end && (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n')) q++;
+        if (q >= end || *q != ':') continue;
+        q++;
+        while (q < end && (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n')) q++;
+        if (q >= end || *q != '"') continue;
+        const char *v = q + 1, *e = v;
         while (e < end && *e && *e != '"') e += (*e == '\\' && e + 1 < end) ? 2 : 1;
         size_t n = (size_t)(e - v);
         if (n >= cap) n = cap - 1;
@@ -199,6 +205,21 @@ static const char *find_jstr_in(const char *from, const char *end, const char *k
         return e < end ? e + 1 : e;
     }
     return NULL;
+}
+
+static long find_jlong_in(const char *from, const char *end, const char *key, long def) {
+    char pat[64];
+    int pl = snprintf(pat, sizeof pat, "\"%s\"", key);
+    for (const char *p = from; p + pl + 2 < end; p++) {
+        if (memcmp(p, pat, (size_t)pl)) continue;
+        const char *q = p + pl;
+        while (q < end && (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n')) q++;
+        if (q >= end || *q != ':') continue;
+        q++;
+        while (q < end && (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n' || *q == '"')) q++;
+        if (q < end && (isdigit((unsigned char)*q) || *q == '-')) return strtol(q, NULL, 10);
+    }
+    return def;
 }
 
 static int parse_dur_text(const char *s) {
@@ -219,20 +240,20 @@ static void tidy_col(char *s) {
 int ytm_parse_tracks_json(const char *json, struct ytm_track *rows, int max) {
     if (!json || !rows || max <= 0) return 0;
     int n = 0;
-    const char *p = json;
-    while (n < max && (p = strstr(p, "\"videoId\":\""))) {
-        const char *vid = p + 11;
-        if (strlen(vid) < 12 || !valid_vid(vid) || vid[11] != '"') { p += 11; continue; }
-        char id[16];
-        memcpy(id, vid, 11); id[11] = 0;
+    const char *p = json, *jend = json + strlen(json);
+    while (n < max) {
+        char id[16] = "";
+        const char *nxt = find_jstr_in(p, jend, "videoId", id, sizeof id);
+        if (!nxt) break;
+        const char *hit = nxt - strlen(id) - 2;
+        if (strlen(id) != 11 || !valid_vid(id)) { p = nxt; continue; }
         int dup = 0;
         for (int i = 0; i < n; i++) if (!strcmp(rows[i].id, id)) { dup = 1; break; }
-        if (dup) { p += 22; continue; }
+        if (dup) { p = nxt; continue; }
 
         /* Look in a window around this videoId for title, artist, duration, thumbnail */
-        const char *win_start = (p - json > 1500) ? p - 1500 : json;
-        const char *win_end = p + 2400;
-        const char *jend = p + strlen(p);
+        const char *win_start = (hit - json > 1500) ? hit - 1500 : json;
+        const char *win_end = hit + 2400;
         if (win_end > jend) win_end = jend;
 
         struct ytm_track t;
@@ -240,14 +261,17 @@ int ytm_parse_tracks_json(const char *json, struct ytm_track *rows, int max) {
         snprintf(t.id, sizeof t.id, "%s", id);
 
         /* Extract title from "title":{"runs":[{"text":"..."}]} or "text":"..." near videoId */
-        const char *tp = strstr(p, "\"title\"");
+        const char *tp = strstr(hit, "\"title\"");
         if (!tp || tp > win_end) {
             const char *scan = win_start;
-            while ((scan = strstr(scan, "\"title\"")) && scan < p) tp = scan, scan += 7;
+            while ((scan = strstr(scan, "\"title\"")) && scan < hit) tp = scan, scan += 7;
         }
         if (tp && tp < win_end) {
-            if (!find_jstr_in(tp, win_end, "text", t.title, sizeof t.title))
-                find_jstr_in(tp, win_end, "simpleText", t.title, sizeof t.title);
+            char c1[160] = "", c2[160] = "";
+            const char *e1 = find_jstr_in(tp, win_end, "text", c1, sizeof c1);
+            const char *e2 = find_jstr_in(tp, win_end, "simpleText", c2, sizeof c2);
+            if (e1 && (!e2 || e1 < e2)) snprintf(t.title, sizeof t.title, "%s", c1);
+            else if (e2) snprintf(t.title, sizeof t.title, "%s", c2);
         }
         if (!t.title[0]) {
             /* WEB_REMIX flexColumns often place the title right before or after videoId */
@@ -258,7 +282,7 @@ int ytm_parse_tracks_json(const char *json, struct ytm_track *rows, int max) {
         /* Artist: look for "longBylineText" / "shortBylineText" / "ownerText" / second flexColumn text */
         static const char *const akeys[] = { "\"longBylineText\"", "\"shortBylineText\"", "\"ownerText\"", "\"subtitle\"" };
         for (size_t k = 0; k < sizeof akeys / sizeof *akeys && !t.artist[0]; k++) {
-            const char *ap = strstr(p, akeys[k]);
+            const char *ap = strstr(hit, akeys[k]);
             if (ap && ap < win_end) {
                 if (!find_jstr_in(ap, win_end, "text", t.artist, sizeof t.artist))
                     find_jstr_in(ap, win_end, "simpleText", t.artist, sizeof t.artist);
@@ -270,10 +294,10 @@ int ytm_parse_tracks_json(const char *json, struct ytm_track *rows, int max) {
             if (after && after < win_end) {
                 after += strlen(t.title);
                 char cand[96] = "";
-                const char *nxt = after;
-                for (int hops = 0; hops < 4 && nxt && nxt < win_end; hops++) {
-                    nxt = find_jstr_in(nxt, win_end, "text", cand, sizeof cand);
-                    if (!nxt) break;
+                const char *fnxt = after;
+                for (int hops = 0; hops < 4 && fnxt && fnxt < win_end; hops++) {
+                    fnxt = find_jstr_in(fnxt, win_end, "text", cand, sizeof cand);
+                    if (!fnxt) break;
                     if (cand[0] && strcmp(cand, " • ") && strcmp(cand, " & ") && strcmp(cand, "Song") &&
                         strcmp(cand, "Video") && !strchr(cand, ':') && !strstr(cand, "plays") && !strstr(cand, "views")) {
                         snprintf(t.artist, sizeof t.artist, "%s", cand);
@@ -285,24 +309,24 @@ int ytm_parse_tracks_json(const char *json, struct ytm_track *rows, int max) {
         ytm_clean_artist(t.artist);
 
         /* Duration */
-        const char *lp = strstr(p, "\"lengthText\"");
+        const char *lp = strstr(hit, "\"lengthText\"");
         if (lp && lp < win_end) {
             char dtxt[32] = "";
             if (find_jstr_in(lp, win_end, "simpleText", dtxt, sizeof dtxt) || find_jstr_in(lp, win_end, "text", dtxt, sizeof dtxt))
                 t.dur_s = parse_dur_text(dtxt);
         }
         if (!t.dur_s) {
-            const char *ds = strstr(p, "\"lengthSeconds\":\"");
-            if (ds && ds < win_end) t.dur_s = atoi(ds + 17);
+            long ls = find_jlong_in(hit, win_end, "lengthSeconds", 0);
+            if (ls > 0 && ls < 86400) t.dur_s = (int)ls;
         }
         if (!t.dur_s) {
             const char *q = strstr(win_start, "\"flexColumns\"");
             if (q && q < win_end) {
                 char cand[32] = "";
-                const char *nxt = q;
-                for (int hops = 0; hops < 12 && nxt && nxt < win_end && !t.dur_s; hops++) {
-                    nxt = find_jstr_in(nxt, win_end, "text", cand, sizeof cand);
-                    if (!nxt) break;
+                const char *fnxt = q;
+                for (int hops = 0; hops < 12 && fnxt && fnxt < win_end && !t.dur_s; hops++) {
+                    fnxt = find_jstr_in(fnxt, win_end, "text", cand, sizeof cand);
+                    if (!fnxt) break;
                     if (isdigit((unsigned char)cand[0]) && strchr(cand, ':')) {
                         int d = parse_dur_text(cand);
                         if (d > 0 && d < 86400) t.dur_s = d;
@@ -316,7 +340,7 @@ int ytm_parse_tracks_json(const char *json, struct ytm_track *rows, int max) {
         tidy_col(t.title);
         tidy_col(t.artist);
         if (t.title[0]) rows[n++] = t;
-        p += 22;
+        p = nxt;
     }
     return n;
 }
@@ -352,9 +376,9 @@ static void ytm_prefs_save(const char *dir, int quality, int endless) {
 
 /* ---- Google TV Device Code OAuth ---- */
 struct ytm_tokens {
-    char access[512];
-    char refresh[512];
-    char device_code[256];
+    char access[1024];
+    char refresh[1024];
+    char device_code[512];
     char user_code[32];
     char verify_url[128];
     long long expires_at;
@@ -362,7 +386,7 @@ struct ytm_tokens {
 
 static int ytm_tok_load(const char *dir, struct ytm_tokens *t) {
     memset(t, 0, sizeof *t);
-    char path[256], line[600];
+    char path[256], line[1200];
     snprintf(path, sizeof path, "%s/ytm_auth.txt", dir);
     FILE *f = fopen(path, "r");
     if (!f) return 0;
@@ -399,15 +423,15 @@ static int ytm_get_bearer(const char *dir, char *out, size_t cap) {
         snprintf(out, cap, "%s", t.access);
         return 1;
     }
-    char body[1024], resp[4096];
+    char body[1536], resp[4096];
     snprintf(body, sizeof body, "client_id=%s&client_secret=%s&refresh_token=%s&grant_type=refresh_token",
              YTM_TV_CLIENT_ID, YTM_TV_CLIENT_SECRET, t.refresh);
     const char *hdrs[] = { "Content-Type: application/x-www-form-urlencoded", NULL };
     size_t len = 0;
     if (http_request("https://oauth2.googleapis.com/token", hdrs, body, resp, sizeof resp, &len) == 200) {
         if (find_jstr_in(resp, resp + len, "access_token", t.access, sizeof t.access)) {
-            const char *ex = strstr(resp, "\"expires_in\":");
-            t.expires_at = now + (ex ? atol(ex + 13) : 3500);
+            long exp = find_jlong_in(resp, resp + len, "expires_in", 3500);
+            t.expires_at = now + (exp > 120 ? exp : 3500);
             ytm_tok_save(dir, &t);
             snprintf(out, cap, "%s", t.access);
             return 1;
@@ -417,12 +441,12 @@ static int ytm_get_bearer(const char *dir, char *out, size_t cap) {
 }
 
 static long innertube_post(const char *endpoint, const char *body, const char *bearer, char *out, size_t cap, size_t *len) {
-    char url[256], auth[600];
+    char url[256], auth[1100];
     snprintf(url, sizeof url, "%s?key=%s&prettyPrint=false", endpoint, YTM_API_KEY);
     const char *hdrs[5];
     int n = 0;
     hdrs[n++] = "Content-Type: application/json";
-    hdrs[n++] = "Origin: https://music.youtube.com";
+    hdrs[n++] = strstr(endpoint, "music.youtube.com") ? "Origin: https://music.youtube.com" : "Origin: https://www.youtube.com";
     if (bearer && bearer[0]) {
         snprintf(auth, sizeof auth, "Authorization: Bearer %s", bearer);
         hdrs[n++] = auth;
@@ -628,7 +652,7 @@ int ytm_match_track(const char *artist, const char *title, long dur_ms, char out
 }
 
 int ytm_related_tracks(const char *dir, const char *video_id, struct ytm_track *rows, int max) {
-    char bearer[512] = "", body[512];
+    char bearer[1024] = "", body[512];
     ytm_get_bearer(dir, bearer, sizeof bearer);
     snprintf(body, sizeof body,
              "{\"context\":{\"client\":{\"clientName\":\"WEB_REMIX\",\"clientVersion\":\"1.20261201.01.00\",\"hl\":\"en\",\"gl\":\"US\"}},"
@@ -697,7 +721,7 @@ int ytm_web_op(const char *dir, const char *op, char *body, char *out, size_t ca
     }
 
     if (!strcmp(op, "auth_start")) {
-        char req[256], resp[2048];
+        char req[256], resp[4096];
         snprintf(req, sizeof req, "client_id=%s&scope=http://gdata.youtube.com%%20https://www.googleapis.com/auth/youtube", YTM_TV_CLIENT_ID);
         const char *hdrs[] = { "Content-Type: application/x-www-form-urlencoded", NULL };
         size_t len = 0;
@@ -709,6 +733,8 @@ int ytm_web_op(const char *dir, const char *op, char *body, char *out, size_t ca
         find_jstr_in(resp, resp + len, "user_code", t.user_code, sizeof t.user_code);
         if (!find_jstr_in(resp, resp + len, "verification_url", t.verify_url, sizeof t.verify_url))
             snprintf(t.verify_url, sizeof t.verify_url, "https://www.google.com/device");
+        if (!t.device_code[0] || !t.user_code[0])
+            return -snprintf(out, cap, "{\"error\":\"Google returned an unexpected device-code response\"}");
         ytm_tok_save(dir, &t);
         size_t o = (size_t)snprintf(out, cap, "{\"user_code\":");
         o = jesc(out, o, cap, t.user_code);
@@ -722,7 +748,7 @@ int ytm_web_op(const char *dir, const char *op, char *body, char *out, size_t ca
         struct ytm_tokens t;
         ytm_tok_load(dir, &t);
         if (!t.device_code[0]) return -snprintf(out, cap, "{\"error\":\"No active sign-in code\"}");
-        char req[640], resp[4096];
+        char req[1024], resp[4096];
         snprintf(req, sizeof req,
                  "client_id=%s&client_secret=%s&device_code=%s&grant_type=urn:ietf:params:oauth:grant-type:device_code",
                  YTM_TV_CLIENT_ID, YTM_TV_CLIENT_SECRET, t.device_code);
@@ -731,12 +757,17 @@ int ytm_web_op(const char *dir, const char *op, char *body, char *out, size_t ca
         long st = http_request("https://oauth2.googleapis.com/token", hdrs, req, resp, sizeof resp, &len);
         if (st == 200 && find_jstr_in(resp, resp + len, "access_token", t.access, sizeof t.access)) {
             find_jstr_in(resp, resp + len, "refresh_token", t.refresh, sizeof t.refresh);
-            t.expires_at = (long long)time(NULL) + 3500;
+            long exp = find_jlong_in(resp, resp + len, "expires_in", 3500);
+            t.expires_at = (long long)time(NULL) + (exp > 120 ? exp : 3500);
             t.device_code[0] = t.user_code[0] = 0;
             ytm_tok_save(dir, &t);
             return snprintf(out, cap, "{\"signed_in\":true}");
         }
-        return snprintf(out, cap, "{\"signed_in\":false,\"pending\":true}");
+        char err[64] = "";
+        find_jstr_in(resp, resp + len, "error", err, sizeof err);
+        if (!err[0] || !strcmp(err, "authorization_pending") || !strcmp(err, "slow_down"))
+            return snprintf(out, cap, "{\"signed_in\":false,\"pending\":true}");
+        return snprintf(out, cap, "{\"signed_in\":false,\"pending\":false,\"error\":\"%s\"}", err);
     }
 
     if (!strcmp(op, "auth_logout")) {
@@ -747,47 +778,51 @@ int ytm_web_op(const char *dir, const char *op, char *body, char *out, size_t ca
     }
 
     if (!strcmp(op, "playlists")) {
-        char bearer[512] = "";
+        char bearer[1024] = "";
         if (!ytm_get_bearer(dir, bearer, sizeof bearer))
             return snprintf(out, cap, "[{\"id\":\"LM\",\"title\":\"Liked Music (Sign in to sync)\",\"sub\":\"Sign in via TV code\"}]");
         char *json = malloc(512 * 1024);
         if (!json) return -snprintf(out, cap, "{\"error\":\"out of memory\"}");
-        const char *req = "{\"context\":{\"client\":{\"clientName\":\"TVHTML5\",\"clientVersion\":\"7.20260707.07.00\","
-                          "\"deviceMake\":\"Sony\",\"deviceModel\":\"PS5\",\"hl\":\"en\",\"gl\":\"US\"}},"
-                          "\"browseId\":\"FEplaylist_aggregation\"}";
-        size_t len = 0;
         size_t o = (size_t)snprintf(out, cap, "[{\"id\":\"LM\",\"title\":\"Liked Music\",\"sub\":\"Your YouTube Music Likes\"}");
-        if (innertube_post(YTM_BASE "/browse", req, bearer, json, 512 * 1024, &len) == 200) {
+        static const char *const bids[] = { "FEplaylist_aggregation", "FElibrary" };
+        char seen[64][48]; int ns = 0;
+        for (int b = 0; b < 2 && ns == 0; b++) {
+            char req[320];
+            snprintf(req, sizeof req,
+                     "{\"context\":{\"client\":{\"clientName\":\"TVHTML5\",\"clientVersion\":\"7.20260707.07.00\","
+                     "\"deviceMake\":\"Sony\",\"deviceModel\":\"PS5\",\"hl\":\"en\",\"gl\":\"US\"}},"
+                     "\"browseId\":\"%s\"}", bids[b]);
+            size_t len = 0;
+            if (innertube_post(YTM_BASE "/browse", req, bearer, json, 512 * 1024, &len) != 200) continue;
             const char *p = json, *end = json + len;
-            char seen[64][48]; int ns = 0;
-            while (ns < 64 && (p = strstr(p, "\"browseId\":\"VL"))) {
-                const char *id = p + 14;
-                size_t idl = strcspn(id, "\"");
-                if (idl > 2 && idl < 46) {
-                    char pid[48];
-                    memcpy(pid, id, idl); pid[idl] = 0;
-                    int dup = !strcmp(pid, "WL") || !strcmp(pid, "LM");
-                    for (int i = 0; i < ns && !dup; i++) if (!strcmp(seen[i], pid)) dup = 1;
-                    if (!dup) {
-                        snprintf(seen[ns++], 48, "%s", pid);
-                        char title[128] = "";
-                        const char *w = (p - json > 800) ? p - 800 : json;
-                        const char *tp = strstr(p, "\"title\"");
-                        if (tp && tp < end && tp - p < 1200)
-                            if (!find_jstr_in(tp, end, "text", title, sizeof title))
-                find_jstr_in(tp, end, "simpleText", title, sizeof title);
-                        if (!title[0]) find_jstr_in(w, p + 600 < end ? p + 600 : end, "simpleText", title, sizeof title);
-                        if (!title[0]) snprintf(title, sizeof title, "Playlist %s", pid);
-                        if (o + 300 < cap) {
-                            o += (size_t)snprintf(out + o, cap - o, ",{\"id\":");
-                            o = jesc(out, o, cap, pid);
-                            o += (size_t)snprintf(out + o, cap - o, ",\"title\":");
-                            o = jesc(out, o, cap, title);
-                            o += (size_t)snprintf(out + o, cap - o, ",\"sub\":\"Saved Playlist\"}");
-                        }
-                    }
+            while (ns < 64) {
+                char bid[56] = "";
+                const char *nxt = find_jstr_in(p, end, "browseId", bid, sizeof bid);
+                if (!nxt) break;
+                const char *hit = nxt - strlen(bid) - 2;
+                p = nxt;
+                if (strncmp(bid, "VL", 2) || strlen(bid) <= 4) continue;
+                const char *pid = bid + 2;
+                int dup = !strcmp(pid, "WL") || !strcmp(pid, "LM");
+                for (int i = 0; i < ns && !dup; i++) if (!strcmp(seen[i], pid)) dup = 1;
+                if (dup) continue;
+                snprintf(seen[ns++], 48, "%s", pid);
+                char title[128] = "";
+                const char *w = (hit - json > 800) ? hit - 800 : json;
+                const char *tp = strstr(hit, "\"title\"");
+                if (tp && tp < end && tp - hit < 1200) {
+                    if (!find_jstr_in(tp, end, "text", title, sizeof title))
+                        find_jstr_in(tp, end, "simpleText", title, sizeof title);
                 }
-                p += 14;
+                if (!title[0]) find_jstr_in(w, hit + 600 < end ? hit + 600 : end, "simpleText", title, sizeof title);
+                if (!title[0]) snprintf(title, sizeof title, "Playlist %s", pid);
+                if (o + 300 < cap) {
+                    o += (size_t)snprintf(out + o, cap - o, ",{\"id\":");
+                    o = jesc(out, o, cap, pid);
+                    o += (size_t)snprintf(out + o, cap - o, ",\"title\":");
+                    o = jesc(out, o, cap, title);
+                    o += (size_t)snprintf(out + o, cap - o, ",\"sub\":\"Saved Playlist\"}");
+                }
             }
         }
         free(json);
@@ -852,7 +887,7 @@ int ytm_web_op(const char *dir, const char *op, char *body, char *out, size_t ca
         if (!rows) return -snprintf(out, cap, "{\"error\":\"out of memory\"}");
         int n = 0;
         if (ytm_extract_playlist_id(f[0], pid, sizeof pid)) {
-            char bearer[512] = "", req[768];
+            char bearer[1024] = "", req[768];
             ytm_get_bearer(dir, bearer, sizeof bearer);
             char *json = malloc(768 * 1024);
             if (json) {

@@ -1,7 +1,7 @@
 // One version and configuration header for GTA VI - Vice Radio FM: player, web page, and in-game overlay menu.
 #pragma once
 #define RADIO_NAME "Vice Radio FM"
-#define RADIO_VERSION "1.1.0"
+#define RADIO_VERSION "1.1.1"
 #define RADIO_MIN_FW_BCD 0x14420000u       /* minimum supported PS5 firmware: 14.42 (packed BCD) */
 #define RADIO_MIN_FW_STR "14.42"
 #define RADIO_MIN_GAME_VER "01.003.000"    /* minimum supported GTA VI contentVersion: 1.003 */
