@@ -508,10 +508,11 @@ static int sp_write_list(const char *dir, const char *source_name, const struct 
     return written;
 }
 
-/* Looks up cached Spotify track ID -> YouTube video ID mapping in <dir>/sp_ytm.cache. */
+/* Looks up cached Spotify track ID -> YouTube video ID mapping in <dir>/sp_ytm_v2.cache.
+ * (v2 cache automatically discards pre-v1.2.1 mismatches caused by the Songs-header parser bug.) */
 static int sp_cache_get(const char *dir, const char *sp_id, char vid[16]) {
     char path[256], line[64];
-    snprintf(path, sizeof path, "%s/sp_ytm.cache", dir);
+    snprintf(path, sizeof path, "%s/sp_ytm_v2.cache", dir);
     FILE *f = fopen(path, "r");
     if (!f) return 0;
     size_t sl = strlen(sp_id);
@@ -528,7 +529,7 @@ static int sp_cache_get(const char *dir, const char *sp_id, char vid[16]) {
 
 static void sp_cache_put(const char *dir, const char *sp_id, const char *vid) {
     char path[256];
-    snprintf(path, sizeof path, "%s/sp_ytm.cache", dir);
+    snprintf(path, sizeof path, "%s/sp_ytm_v2.cache", dir);
     FILE *f = fopen(path, "a");
     if (f) { fprintf(f, "%s\t%s\n", sp_id, vid); fclose(f); }
 }

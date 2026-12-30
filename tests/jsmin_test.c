@@ -27,6 +27,12 @@ int main(void) {
     assert(!js_skip("[1,2") && !js_skip("{\"a\":}") && !js_skip("\"open"));      /* broken text: no reading past its end */
     assert(!js_get("{\"a\":1,\"b\"", "b") && !js_get("{\"a\" 1}", "a"));
     assert(!js_str("\"\\u12", s, sizeof s));
+    /* Raw UTF-8 bytes in JSON must pass through verbatim without double-encoding */
+    static const char UTF8J[] = "{\"he\":\"\xd7\xa2\xd7\x95\xd7\x9e\xd7\xa8 \xd7\x90\xd7\x93\xd7\x9d\",\"bul\":\"A \xe2\x80\xa2 B\",\"cafe\":\"Caf\xc3\xa9\"}";
+    assert(js_get_str(UTF8J, "he", s, sizeof s) && !strcmp(s, "\xd7\xa2\xd7\x95\xd7\x9e\xd7\xa8 \xd7\x90\xd7\x93\xd7\x9d"));
+    assert(js_get_str(UTF8J, "bul", s, sizeof s) && !strcmp(s, "A \xe2\x80\xa2 B"));
+    assert(js_get_str(UTF8J, "cafe", s, sizeof s) && !strcmp(s, "Caf\xc3\xa9"));
+    assert(js_get_str(UTF8J, "cafe", s, 5) && !strcmp(s, "Caf"));               /* raw é does not fit: never half a sign */
     char deep[400];                                                             /* deeper than JS_DEPTH: refused, no stack trouble */
     memset(deep, '[', 300);
     deep[300] = 0;

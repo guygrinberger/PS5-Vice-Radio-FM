@@ -24,8 +24,14 @@ struct ytm_track {
     char artist[96];
     char thumb[256];
     int dur_s;
+    int is_atv;   /* 1 when tagged MUSIC_VIDEO_TYPE_ATV (official studio Audio Track Version) */
 };
 int ytm_parse_tracks_json(const char *json, struct ytm_track *rows, int max);
+
+/* Scores `rows[0..n-1]` against Spotify/external metadata (`artist`, `title`, `dur_ms`) and returns
+ * the best index (or -1 if `n <= 0`), writing its score to `*best_score` when non-NULL. Pure/host-testable. */
+int ytm_pick_best_match(const struct ytm_track *rows, int n, const char *artist, const char *title,
+                        long dur_ms, int *best_score);
 
 /* Resolves `ytm://<id>` or YouTube URL to a playable audio stream URL (`out_url`).
  * Sets `*is_hls` (0 = progressive MP4/M4A AAC, 1 = HLS .m3u8), `*dur_ms`, and optional `title`/`codec_out`.

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="darkreader-lock">
-<meta name="vice-radio-version" content="1.2.0">
+<meta name="vice-radio-version" content="1.2.1">
 <title>Vice Radio FM — GTA VI PS5 Custom Radio</title>
 <style>
   :root {
@@ -438,7 +438,7 @@
     <div class="brand">
       <div class="logo-mark" aria-hidden="true">VR</div>
       <div class="brand-txt">
-        <h1>Vice Radio <span class="accent">FM</span> <span class="pill" id="verBadge">v1.2.0</span></h1>
+        <h1>Vice Radio <span class="accent">FM</span> <span class="pill" id="verBadge">v1.2.1</span></h1>
         <div class="tag" data-i18n="subtitle">Spotify · YouTube Music · World Radio · GTA VI on PS5</div>
       </div>
     </div>
@@ -1887,7 +1887,7 @@
 
   /* Logs */
   async function loadLogs() {
-    if (DEMO) { $("logView").textContent = "sys: Vice Radio FM 1.2.0 (min PS5 FW 14.42, min GTA VI 1.003)\nsys: firmware 14.42 (meets min 14.42)\nsys: game PPSA01547 version 01.003.001 (meets min 1.003)\ngame: eboot.bin runtime base 0x53510000\ngame: native mixer active at 0x71000000\nweb: listening on port 9180"; return; }
+    if (DEMO) { $("logView").textContent = "sys: Vice Radio FM 1.2.1 (min PS5 FW 14.42, min GTA VI 1.003)\nsys: firmware 14.42 (meets min 14.42)\nsys: game PPSA01547 version 01.003.001 (meets min 1.003)\ngame: eboot.bin runtime base 0x53510000\ngame: native mixer active at 0x71000000\nweb: listening on port 9180"; return; }
     const logs = await apiGet("/api/logs").catch(() => []);
     const sel = $("logSel"); sel.innerHTML = "";
     logs.forEach(l => { const o = document.createElement("option"); o.value = l.name; o.textContent = `${l.name} (${Math.ceil(l.size/1024)} KB)`; sel.appendChild(o); });
@@ -1949,7 +1949,7 @@
       DEMO = false;
       $("demoBanner").hidden = true;
       STATE = s;
-      $("verBadge").textContent = "v" + (s.version || "1.2.0");
+      $("verBadge").textContent = "v" + (s.version || "1.2.1");
       const title = s.now || "Nothing playing";
       const sub = s.paused ? "Paused" : s.audible ? "Playing in GTA VI" : s.hook ? "Hooked in GTA VI — select Vice Radio in car" : "Waiting for GTA VI radio";
       $("nowTitle").textContent = $("miniTitle").textContent = title;
@@ -1996,7 +1996,7 @@
       if (!DEMO) {
         DEMO = true;
         $("demoBanner").hidden = false;
-        STATE = { version:"1.2.0", now:"Kavinsky - Nightcall", paused:false, audible:true, hook:true, vol:70, fvol:40, dur:258, elapsed:92, eq:"vice", xfade:2, codec:"AAC 128k", folder:0, pos:0, st_first:3, stations:[{name:"Galgalatz",genre:"Pop · IL",url:"https://glzwizzlv.bynetcdn.com/glglz_mp3"},{name:"SomaFM Groove Salad",genre:"Chillout · US",url:"https://ice2.somafm.com/groovesalad-128-mp3"}] };
+        STATE = { version:"1.2.1", now:"Kavinsky - Nightcall", paused:false, audible:true, hook:true, vol:70, fvol:40, dur:258, elapsed:92, eq:"vice", xfade:2, codec:"AAC 128k", folder:0, pos:0, st_first:3, stations:[{name:"Galgalatz",genre:"Pop · IL",url:"https://glzwizzlv.bynetcdn.com/glglz_mp3"},{name:"SomaFM Groove Salad",genre:"Chillout · US",url:"https://ice2.somafm.com/groovesalad-128-mp3"}] };
         $("nowTitle").textContent = $("miniTitle").textContent = STATE.now;
         $("nowSub").textContent = $("miniSub").textContent = "Spotify · Vice Night Drive (Demo Preview)";
         $("nowcard").classList.remove("paused");

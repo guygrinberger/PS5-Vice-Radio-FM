@@ -68,7 +68,17 @@ static int js_str(const char *p, char *out, size_t cap) {
     out[0] = 0;
     if (!p || *p != '"') return 0;
     for (p++; *p && *p != '"'; p++) {
-        unsigned long c = (unsigned char)*p;
+        unsigned char b = (unsigned char)*p;
+        if (b >= 0x80) {                         /* raw UTF-8 in JSON: copy complete sequence verbatim */
+            int n = (b >= 0xF0) ? 4 : (b >= 0xE0) ? 3 : (b >= 0xC0) ? 2 : 1;
+            for (int k = 1; k < n; k++) if (((unsigned char)p[k] & 0xC0) != 0x80) { n = 1; break; }
+            if (o + (size_t)n >= cap) break;     /* never cut in the middle of a multi-byte sign */
+            memcpy(out + o, p, (size_t)n);
+            o += (size_t)n;
+            p += n - 1;
+            continue;
+        }
+        unsigned long c = b;
         if (c == '\\') {
             p++;
             switch (*p) {
